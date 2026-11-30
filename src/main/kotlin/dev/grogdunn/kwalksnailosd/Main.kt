@@ -76,7 +76,20 @@ import androidx.compose.ui.window.WindowExceptionHandlerFactory
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import dev.grogdunn.kwalksnailosd.generated.resources.*
+import dev.grogdunn.kwalksnailosd.generated.resources.*
 import dev.grogdunn.kwalksnailosd.osd.osdPlaybackSpeedFactor
+import dev.grogdunn.kwalksnailosd.settings.SettingsStore
+import dev.grogdunn.kwalksnailosd.video.OutputResolution
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.window.ApplicationScope
+import androidx.compose.ui.window.FrameWindowScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.withContext
+import java.util.Locale
 import dev.grogdunn.kwalksnailosd.video.BurnEncoderPreference
 import dev.grogdunn.kwalksnailosd.video.OsdExportMode
 import dev.grogdunn.kwalksnailosd.video.VideoCodec
@@ -89,11 +102,38 @@ import java.time.Duration
 import javax.swing.SwingUtilities
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalComposeUiApi::class)
+private val systemLocale: Locale = Locale.getDefault()
+
+/** Language tags offered in Settings → Language, shown in their own language. */
+internal val SUPPORTED_LANGUAGES = listOf(
+    "en" to "English",
+    "it" to "Italiano",
+    "es" to "Español",
+    "de" to "Deutsch",
+    "fr" to "Français",
+    "zh-CN" to "简体中文",
+)
+
+internal fun applyLanguage(tag: String?) {
+    Locale.setDefault(tag?.let(Locale::forLanguageTag) ?: systemLocale)
+}
+
+@OptIn(ExperimentalComposeUiApi::class, FlowPreview::class)
 fun main() {
     useNativeLookAndFeel()
+    val settingsStore = SettingsStore()
     application {
-        val stateHolder = remember { AppStateHolder() }
+        val stateHolder = remember { AppStateHolder(settingsStore = settingsStore) }
+        val language = stateHolder.state.language
+        remember(language) { applyLanguage(language) }
+
+        LaunchedEffect(stateHolder) {
+            snapshotFlow { stateHolder.currentSettings() }
+                .distinctUntilChanged()
+                .drop(1)
+                .debounce(400)
+                .collect { settings -> withContext(Dispatchers.IO) { stateHolder.saveSettings(settings) } }
+        }
         val windowState = rememberWindowState(width = 1280.dp, height = 800.dp)
 
         DisposableEffect(stateHolder) {
@@ -108,9 +148,10 @@ fun main() {
         }
 
         CompositionLocalProvider(LocalWindowExceptionHandlerFactory provides exceptionHandler) {
-            key(windowGeneration) {
+            key(windowGeneration, language) {
                 Window(
                     onCloseRequest = {
+                        stateHolder.saveSettings()
                         stateHolder.close()
                         exitApplication()
                     },
@@ -142,16 +183,40 @@ fun main() {
                             })
                             Separator()
                             Item(stringResource(Res.string.menu_exit), onClick = {
+                                stateHolder.saveSettings()
                                 stateHolder.close()
                                 exitApplication()
                             })
                         }
+                        SettingsMenu(stateHolder)
                     }
 
                     App(stateHolder = stateHolder)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun androidx.compose.ui.window.MenuBarScope.SettingsMenu(stateHolder: AppStateHolder) {
+    val state = stateHolder.state
+    Menu(stringResource(Res.string.menu_settings)) {
+        Menu(stringResource(Res.string.menu_language)) {
+            RadioButtonItem(
+                stringResource(Res.string.language_system),
+                selected = state.language == null,
+                onClick = { stateHolder.setLanguage(null) },
+            )
+            SUPPORTED_LANGUAGES.forEach { (tag, label) ->
+                RadioButtonItem(label, selected = state.language == tag, onClick = { stateHolder.setLanguage(tag) })
+            }
+        }
+        CheckboxItem(
+            stringResource(Res.string.menu_advanced_mode),
+            checked = state.advancedMode,
+            onCheckedChange = stateHolder::setAdvancedMode,
+        )
     }
 }
 
@@ -318,7 +383,6 @@ private fun LeftSidebarPanel(
     val openVideosTitle = stringResource(Res.string.dialog_open_videos)
     val openOsdTitle = stringResource(Res.string.dialog_open_osd)
     val openSrtTitle = stringResource(Res.string.dialog_open_srt)
-    val openFontTitle = stringResource(Res.string.dialog_open_font)
     val videoListing = FolderVideoListing(
         title = stringResource(Res.string.folder_chooser_videos),
         emptyLabel = stringResource(Res.string.folder_chooser_no_videos),
@@ -333,14 +397,14 @@ private fun LeftSidebarPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = stringResource(Res.string.sidebar_source_files),
+            text = stringResource(Res.string.step_source),
             style = MaterialTheme.typography.subtitle1,
             fontWeight = FontWeight.Bold
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                onClick = { desktopFolderDialog(openFolderTitle, videoListing = videoListing) { stateHolder.onFolderPicked(it) } },
+                onClick = { desktopFolderDialog(openFolderTitle, initialDirectory = state.lastFolder, videoListing = videoListing) { stateHolder.onFolderPicked(it) } },
                 enabled = !state.isBurning,
                 modifier = Modifier.weight(1f)
             ) {
@@ -410,14 +474,7 @@ private fun LeftSidebarPanel(
             ClipListPanel(stateHolder)
         }
 
-        FileSelectorCard(
-            title = stringResource(Res.string.file_font),
-            fileName = state.selectedFont?.fileName?.toString(),
-            errorMessage = state.fontError,
-            onSelectClick = {
-                desktopFileDialog(openFontTitle, allowedExtensions = listOf("png"), onCloseRequest = stateHolder::onFontFilePickerClosed)
-            }
-        )
+        FontLibraryCard(stateHolder)
     }
 }
 
@@ -517,8 +574,10 @@ private fun RightSidebarPanel(
                 )
             }
 
-            SrtOverlayOptions(stateHolder = stateHolder)
             BurnOptions(stateHolder = stateHolder)
+            if (state.advancedMode || state.srt != null || state.selectedSrt != null) {
+                SrtOverlayOptions(stateHolder = stateHolder)
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -603,17 +662,48 @@ private fun SrtFieldCheckbox(label: String, checked: Boolean, enabled: Boolean, 
 private fun BurnOptions(stateHolder: AppStateHolder) {
     val state = stateHolder.state
     val controlsEnabled = stateHolder.canEditBurnOptions()
+    val preferencesEnabled = !state.isBurning
     val speedFactor = if (state.videoInfo != null && state.osd != null) {
         osdPlaybackSpeedFactor(state.videoInfo.duration, state.osd.duration, state.adjustOsdPlaybackSpeed)
     } else {
         1.0
     }
+    val probeEncoders = state.videoInfo != null || state.clipList != null
+    LaunchedEffect(state.burnCodec, probeEncoders) {
+        if (probeEncoders) stateHolder.refreshBurnEncoders()
+    }
 
     Text(
-        text = stringResource(Res.string.export_title),
+        text = stringResource(Res.string.step_export),
         style = MaterialTheme.typography.subtitle1,
         fontWeight = FontWeight.Bold
     )
+    if (!controlsEnabled && !state.isBurning) {
+        Text(stringResource(Res.string.export_options_disabled_hint), style = MaterialTheme.typography.caption, color = Color.Gray)
+    }
+    OutputResolutionPicker(stateHolder, preferencesEnabled)
+
+    TextButton(onClick = { stateHolder.setAdvancedMode(!state.advancedMode) }) {
+        Text(
+            (if (state.advancedMode) "▾ " else "▸ ") +
+                stringResource(if (state.advancedMode) Res.string.export_hide_advanced else Res.string.export_show_advanced),
+            fontSize = 12.sp,
+        )
+    }
+    if (!state.advancedMode) {
+        Text(
+            stringResource(
+                Res.string.export_simple_summary,
+                state.burnCodec.label,
+                encoderLabel(state.burnEncoder),
+                bitrateLabel(stateHolder),
+            ),
+            style = MaterialTheme.typography.caption,
+            color = Color.Gray,
+        )
+        return
+    }
+
     if (state.clipList == null || !state.batchMode) {
         OsdExportModeRow(stateHolder)
     }
@@ -652,7 +742,7 @@ private fun BurnOptions(stateHolder: AppStateHolder) {
         Checkbox(
             checked = state.adjustOsdPlaybackSpeed,
             onCheckedChange = stateHolder::setAdjustOsdPlaybackSpeed,
-            enabled = controlsEnabled,
+            enabled = preferencesEnabled,
         )
         Text(stringResource(Res.string.export_correct_speed), style = MaterialTheme.typography.body2)
     }
@@ -667,7 +757,7 @@ private fun BurnOptions(stateHolder: AppStateHolder) {
         VideoCodec.entries.forEach { codec ->
             OutlinedButton(
                 onClick = { stateHolder.setBurnCodec(codec) },
-                enabled = controlsEnabled,
+                enabled = preferencesEnabled,
                 colors = ButtonDefaults.outlinedButtonColors(
                     backgroundColor = if (state.burnCodec == codec) MaterialTheme.colors.primary.copy(alpha = 0.2f) else Color.Transparent
                 )
@@ -676,20 +766,72 @@ private fun BurnOptions(stateHolder: AppStateHolder) {
             }
         }
     }
+    Text(stringResource(Res.string.export_codec_hint), style = MaterialTheme.typography.caption, color = Color.Gray)
 
-    Text(stringResource(Res.string.export_bitrate, state.burnBitrateMbps), style = MaterialTheme.typography.caption)
+    Text(bitrateLabel(stateHolder), style = MaterialTheme.typography.caption)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(
+            checked = state.burnBitrateAuto,
+            onCheckedChange = stateHolder::setBurnBitrateAuto,
+            enabled = preferencesEnabled,
+        )
+        Text(stringResource(Res.string.export_bitrate_auto), style = MaterialTheme.typography.body2)
+    }
     Slider(
         value = state.burnBitrateMbps.toFloat(),
         onValueChange = { stateHolder.setBurnBitrateMbps(it.roundToInt()) },
         valueRange = 1f..80f,
-        enabled = controlsEnabled,
+        enabled = preferencesEnabled && !state.burnBitrateAuto,
     )
+    Text(stringResource(Res.string.export_bitrate_hint), style = MaterialTheme.typography.caption, color = Color.Gray)
 
-    val probeEncoders = state.videoInfo != null || state.clipList != null
-    LaunchedEffect(state.burnCodec, probeEncoders) {
-        if (probeEncoders) stateHolder.refreshBurnEncoders()
+    EncoderPicker(stateHolder, preferencesEnabled && probeEncoders)
+}
+
+@Composable
+private fun bitrateLabel(stateHolder: AppStateHolder): String {
+    val state = stateHolder.state
+    if (!state.burnBitrateAuto) return stringResource(Res.string.export_bitrate, state.burnBitrateMbps)
+    val known = (state.clipList?.included()?.firstNotNullOfOrNull { it.info.videoInfo } ?: state.videoInfo) != null
+    return if (known) {
+        stringResource(Res.string.export_bitrate_auto_value, stateHolder.effectiveBitrateMbps())
+    } else {
+        stringResource(Res.string.export_bitrate_auto_pending)
     }
-    EncoderPicker(stateHolder, controlsEnabled)
+}
+
+@Composable
+private fun encoderLabel(preference: BurnEncoderPreference): String = when (preference) {
+    BurnEncoderPreference.Auto -> stringResource(Res.string.export_encoder_auto)
+    BurnEncoderPreference.Software -> stringResource(Res.string.export_encoder_software)
+    is BurnEncoderPreference.Hardware -> stringResource(preference.kind.labelResource())
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OutputResolutionPicker(stateHolder: AppStateHolder, enabled: Boolean) {
+    val state = stateHolder.state
+    Text(stringResource(Res.string.export_resolution), style = MaterialTheme.typography.caption)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutputResolution.entries.forEach { resolution ->
+            EncoderChoiceButton(
+                label = if (resolution == OutputResolution.Original) stringResource(Res.string.export_resolution_original) else resolution.label,
+                selected = state.outputResolution == resolution,
+                enabled = enabled,
+                onClick = { stateHolder.setOutputResolution(resolution) },
+            )
+        }
+    }
+    val output = stateHolder.outputSize()
+    Text(
+        if (output != null) {
+            stringResource(Res.string.export_resolution_output, output.width, output.height)
+        } else {
+            stringResource(Res.string.export_resolution_hint)
+        },
+        style = MaterialTheme.typography.caption,
+        color = Color.Gray,
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

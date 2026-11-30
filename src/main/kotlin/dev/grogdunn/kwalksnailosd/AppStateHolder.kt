@@ -35,7 +35,22 @@ import dev.grogdunn.kwalksnailosd.generated.resources.open_path_missing
 import dev.grogdunn.kwalksnailosd.generated.resources.open_path_unsupported
 import dev.grogdunn.kwalksnailosd.generated.resources.status_ui_error
 import dev.grogdunn.kwalksnailosd.generated.resources.osd_export_png_no_space
+import dev.grogdunn.kwalksnailosd.generated.resources.font_library_import_failed
+import dev.grogdunn.kwalksnailosd.generated.resources.font_library_imported
+import dev.grogdunn.kwalksnailosd.osd.FcFirmware
 import dev.grogdunn.kwalksnailosd.osd.Osd
+import dev.grogdunn.kwalksnailosd.osd.font.library.FontPackImporter
+import dev.grogdunn.kwalksnailosd.osd.font.library.FontPick
+import dev.grogdunn.kwalksnailosd.osd.font.library.autoSelectFont
+import dev.grogdunn.kwalksnailosd.osd.font.library.characterSizeFor
+import dev.grogdunn.kwalksnailosd.osd.font.library.pickVariant
+import dev.grogdunn.kwalksnailosd.settings.AppSettings
+import dev.grogdunn.kwalksnailosd.settings.FontChoice
+import dev.grogdunn.kwalksnailosd.settings.LibraryFont
+import dev.grogdunn.kwalksnailosd.settings.SettingsStore
+import dev.grogdunn.kwalksnailosd.video.DEFAULT_BITRATE_MBPS
+import dev.grogdunn.kwalksnailosd.video.OutputResolution
+import dev.grogdunn.kwalksnailosd.video.autoBitrateMbps
 import dev.grogdunn.kwalksnailosd.osd.OsdParser
 import dev.grogdunn.kwalksnailosd.osd.OsdRenderer
 import dev.grogdunn.kwalksnailosd.osd.font.Font
@@ -130,6 +145,15 @@ data class AppUiState(
     val batchJobs: Map<String, BatchJobState> = emptyMap(),
     val adaptResolution: Boolean = true,
     val uiError: String? = null,
+    val language: String? = null,
+    val burnBitrateAuto: Boolean = true,
+    val outputResolution: OutputResolution = OutputResolution.Original,
+    val advancedMode: Boolean = false,
+    val fontChoice: FontChoice = FontChoice.Auto,
+    val fontLibrary: List<LibraryFont> = emptyList(),
+    val autoFont: FontPick? = null,
+    val fontLibraryNote: String? = null,
+    val lastFolder: Path? = null,
 )
 
 class AppStateHolder(
@@ -144,6 +168,8 @@ class AppStateHolder(
     private val batchBurnerFactory: (VideoCodec) -> BatchBurner = { codec ->
         BatchBurner.forFfmpeg(FfmpegLocator().locateFor(codec))
     },
+    private val settingsStore: SettingsStore? = null,
+    private val fontPackImporter: FontPackImporter = FontPackImporter(fontParser),
 ) : AutoCloseable {
     private val logger = KotlinLogging.logger {}
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -156,8 +182,154 @@ class AppStateHolder(
     var state by mutableStateOf(AppUiState())
         private set
 
+    init {
+        settingsStore?.let { applySettings(it.load()) }
+    }
+
+    fun applySettings(settings: AppSettings) {
+        state = state.copy(
+            language = settings.language,
+            burnCodec = settings.codec,
+            burnEncoder = settings.encoder,
+            burnBitrateMbps = settings.bitrateMbps,
+            burnBitrateAuto = settings.bitrateAuto,
+            outputResolution = settings.outputResolution,
+            advancedMode = settings.advancedMode,
+            fontChoice = settings.fontChoice,
+            fontLibrary = settings.fontLibrary.filter { font -> font.variants.values.all { exists(it) } },
+            lastFolder = settings.lastFolder,
+            adjustOsdPlaybackSpeed = settings.adjustOsdPlaybackSpeed,
+            osdOffsetX = settings.osdOffsetX,
+            osdOffsetY = settings.osdOffsetY,
+            adaptResolution = settings.adaptResolution,
+        )
+        refreshFontSelection()
+    }
+
+    fun currentSettings(): AppSettings = AppSettings(
+        language = state.language,
+        codec = state.burnCodec,
+        encoder = state.burnEncoder,
+        bitrateMbps = state.burnBitrateMbps,
+        bitrateAuto = state.burnBitrateAuto,
+        outputResolution = state.outputResolution,
+        advancedMode = state.advancedMode,
+        fontChoice = state.fontChoice,
+        fontLibrary = state.fontLibrary,
+        lastFolder = state.lastFolder,
+        adjustOsdPlaybackSpeed = state.adjustOsdPlaybackSpeed,
+        osdOffsetX = state.osdOffsetX,
+        osdOffsetY = state.osdOffsetY,
+        adaptResolution = state.adaptResolution,
+    )
+
+    fun saveSettings(settings: AppSettings = currentSettings()) {
+        settingsStore?.save(settings)
+    }
+
+    fun setLanguage(tag: String?) {
+        state = state.copy(language = tag?.takeIf { it.isNotBlank() })
+    }
+
+    fun setAdvancedMode(enabled: Boolean) {
+        state = state.copy(advancedMode = enabled)
+    }
+
+    fun setOutputResolution(resolution: OutputResolution) {
+        if (state.isBurning || resolution == state.outputResolution) return
+        state = state.copy(outputResolution = resolution)
+        refreshFontSelection()
+    }
+
+    fun setBurnBitrateAuto(enabled: Boolean) {
+        state = state.copy(burnBitrateAuto = enabled)
+    }
+
+    /** Bitrate the encoder will use: the source bitrate scaled to the output pixels when "auto" is on. */
+    fun effectiveBitrateMbps(): Int {
+        if (!state.burnBitrateAuto) return state.burnBitrateMbps
+        val info = referenceVideoInfo() ?: return DEFAULT_BITRATE_MBPS
+        val source = VideoSize(info.width, info.height)
+        val output = state.outputResolution.targetSize(info.width, info.height) ?: source
+        return autoBitrateMbps(info.bitrateBitsPerSecond, source, output)
+    }
+
+    /** Output frame size for the current source and resolution choice, or null while nothing is loaded. */
+    fun outputSize(): VideoSize? {
+        val join = joinTargetSize()
+        val info = referenceVideoInfo() ?: return null
+        val base = join ?: VideoSize(info.width, info.height)
+        return state.outputResolution.targetSize(base.width, base.height) ?: base
+    }
+
+    private fun referenceVideoInfo(): VideoInfo? =
+        state.clipList?.included()?.firstNotNullOfOrNull { it.info.videoInfo } ?: state.videoInfo
+
+    private fun referenceFcFirmware(): FcFirmware? =
+        state.clipList?.included()?.firstNotNullOfOrNull { it.info.osd }?.fcFirmware ?: state.osd?.fcFirmware
+
+    fun selectFontChoice(choice: FontChoice) {
+        if (state.isBurning) return
+        state = state.copy(fontChoice = choice, uiError = null)
+        refreshFontSelection()
+    }
+
+    fun importFontPack(source: Path?) {
+        if (source == null || state.isBurning) return
+        val directory = settingsStore?.fontsDirectory ?: Files.createTempDirectory("kwalksnail-fonts")
+        try {
+            val imported = fontPackImporter.import(source, directory, state.fontLibrary)
+            state = state.copy(
+                fontLibrary = (state.fontLibrary + imported).sortedBy { it.name.lowercase() },
+                fontChoice = if (imported.size == 1) FontChoice.Library(imported.single().id) else state.fontChoice,
+                fontLibraryNote = uiText(Res.string.font_library_imported, imported.size, source.displayName()),
+                uiError = null,
+            )
+            refreshFontSelection()
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            logger.error(exception) { "Failed to import font pack $source" }
+            state = state.copy(fontLibraryNote = null, uiError = uiText(Res.string.font_library_import_failed, source.displayName()))
+        }
+    }
+
+    fun removeLibraryFont(id: String) {
+        if (state.isBurning) return
+        val font = state.fontLibrary.find { it.id == id } ?: return
+        settingsStore?.fontsDirectory?.let { root ->
+            val folder = root.resolve(font.id).normalize()
+            if (folder.startsWith(root)) folder.toFile().deleteRecursively()
+        }
+        state = state.copy(
+            fontLibrary = state.fontLibrary - font,
+            fontChoice = if (state.fontChoice == FontChoice.Library(id)) FontChoice.Auto else state.fontChoice,
+            fontLibraryNote = null,
+        )
+        refreshFontSelection()
+    }
+
+    /** Points [AppUiState.selectedFont] at the PNG the current choice resolves to for this OSD and output height. */
+    internal fun refreshFontSelection() {
+        val outputHeight = outputSize()?.height
+        val auto = autoSelectFont(state.fontLibrary, referenceFcFirmware(), outputHeight)
+        val target = when (val choice = state.fontChoice) {
+            FontChoice.Auto -> auto?.path ?: state.selectedFont.takeIf { path -> state.fontLibrary.none { path in it.variants.values } }
+            is FontChoice.File -> choice.path
+            is FontChoice.Library -> state.fontLibrary.find { it.id == choice.id }
+                ?.let { pickVariant(it, characterSizeFor(outputHeight)) }?.path
+                ?: auto?.path
+        }
+        state = if (target != state.selectedFont) {
+            state.copy(autoFont = auto, selectedFont = target, font = null, fontError = null)
+        } else {
+            state.copy(autoFont = auto)
+        }
+    }
+
     fun onFilePickerClosed(path: Path?) {
         if (path == null) return
+        path.parent?.let { state = state.copy(lastFolder = it) }
 
         val relatedFiles = lookupFiles(path)
         val selectedOsd = if (path.extension.equals("osd", ignoreCase = true)) path else state.selectedOsd ?: relatedFiles.osdPath
@@ -191,6 +363,7 @@ class AppStateHolder(
 
     fun onFolderPicked(path: Path?) {
         if (path == null) return
+        state = state.copy(lastFolder = path)
         try {
             applyScannedClipList(clipScanner.scan(path, probeVideo), batchMode = false)
         } catch (exception: CancellationException) {
@@ -210,6 +383,7 @@ class AppStateHolder(
 
     fun onFilesPicked(paths: List<Path>) {
         if (paths.isEmpty()) return
+        paths.first().parent?.let { state = state.copy(lastFolder = it) }
         try {
             applyScannedClipList(clipScanner.scanFiles(paths, probeVideo), batchMode = true)
         } catch (exception: CancellationException) {
@@ -254,6 +428,7 @@ class AppStateHolder(
             batchJobs = emptyMap(),
             uiError = null,
         )
+        refreshFontSelection()
     }
 
     fun openPaths(paths: List<Path>) {
@@ -293,7 +468,9 @@ class AppStateHolder(
             burnJob?.cancel()
         }
         val detail = throwable.message?.takeIf { it.isNotBlank() } ?: throwable.javaClass.simpleName
+        val settings = currentSettings()
         state = AppUiState(uiError = uiText(Res.string.status_ui_error, detail))
+        applySettings(settings)
     }
 
     fun dismissUiError() {
@@ -311,7 +488,7 @@ class AppStateHolder(
     fun onFontFilePickerClosed(path: Path?) {
         if (path == null) return
 
-        state = state.copy(selectedFont = path, font = null, fontError = null, uiError = null)
+        state = state.copy(fontChoice = FontChoice.File(path), selectedFont = path, font = null, fontError = null, uiError = null)
     }
 
     suspend fun parseSelectedFont() {
@@ -344,6 +521,7 @@ class AppStateHolder(
                 }
             }
             state = state.copy(videoInfo = videoInfo, videoError = null)
+            refreshFontSelection()
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
@@ -376,6 +554,7 @@ class AppStateHolder(
         try {
             val parsedOsd = withContext(Dispatchers.IO) { osdParser.parse(state.selectedOsd!!) }
             state = state.copy(osd = parsedOsd)
+            refreshFontSelection()
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
@@ -549,6 +728,7 @@ class AppStateHolder(
     fun setAdaptResolution(enabled: Boolean) {
         if (state.isBurning) return
         state = state.copy(adaptResolution = enabled)
+        refreshFontSelection()
     }
 
     internal fun joinTargetSize(): VideoSize? {
@@ -688,6 +868,8 @@ class AppStateHolder(
             offsetX = state.osdOffsetX,
             offsetY = state.osdOffsetY,
             adjustPlaybackSpeed = state.adjustOsdPlaybackSpeed,
+            outputResolution = state.outputResolution,
+            bitrateAuto = state.burnBitrateAuto,
         )
         val srt = state.srt
         val srtOptions = state.srtOptions
@@ -757,6 +939,8 @@ class AppStateHolder(
             offsetX = state.osdOffsetX,
             offsetY = state.osdOffsetY,
             adjustPlaybackSpeed = state.adjustOsdPlaybackSpeed,
+            outputResolution = state.outputResolution,
+            bitrateAuto = state.burnBitrateAuto,
         )
         val srtOptions = state.srtOptions
         val generation = ++burnGeneration
@@ -842,8 +1026,12 @@ class AppStateHolder(
             offsetX = state.osdOffsetX,
             offsetY = state.osdOffsetY,
             adjustPlaybackSpeed = state.adjustOsdPlaybackSpeed,
+            outputResolution = state.outputResolution,
+            bitrateAuto = state.burnBitrateAuto,
         )
-        val targetSize = joinTargetSize()
+        val targetSize = joinTargetSize()?.let { join ->
+            state.outputResolution.targetSize(join.width, join.height) ?: join
+        }
         val generation = ++burnGeneration
         state = state.copy(isBurning = true, burnProgress = 0f, burnMessage = uiText(Res.string.burn_starting), burnError = null)
         burnJob = scope.launch {
@@ -937,7 +1125,12 @@ class AppStateHolder(
             offsetY = state.osdOffsetY,
             adjustPlaybackSpeed = state.adjustOsdPlaybackSpeed,
             codec = state.burnCodec,
-            bitrateMbps = state.burnBitrateMbps,
+            bitrateMbps = if (state.burnBitrateAuto) {
+                val size = VideoSize(source.videoInfo.width, source.videoInfo.height)
+                autoBitrateMbps(source.videoInfo.bitrateBitsPerSecond, size, size)
+            } else {
+                state.burnBitrateMbps
+            },
             encoder = state.burnEncoder,
         )
         val srt = source.srt
