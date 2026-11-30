@@ -234,4 +234,6 @@
     <string name="status_ui_error">Etwas ist schiefgelaufen: %1$s</string>
     <string name="status_dismiss">Schließen</string>
     <string name="drop_overlay">MP4-Videos, einen Ordner, .osd/.srt-Dateien oder eine .png-Schrift hier ablegen</string>
+    <string name="folder_chooser_videos">MP4-Videos hier</string>
+    <string name="folder_chooser_no_videos">Keine MP4-Videos</string>
 </resources>

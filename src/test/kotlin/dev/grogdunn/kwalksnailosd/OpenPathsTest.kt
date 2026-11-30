@@ -70,4 +70,14 @@ class OpenPathsTest {
             assertNull(holder.state.uiError)
         }
     }
+
+    @Test
+    fun folderChooserListsOnlyMp4Files() {
+        val folder = createTempDirectory("chooser")
+        folder.resolve("b.MP4").writeText("x")
+        folder.resolve("a.mp4").writeText("x")
+        folder.resolve("a.osd").writeText("x")
+        folder.resolve("sub.mp4").toFile().mkdir()
+        assertEquals(listOf("a.mp4", "b.MP4"), videosIn(folder))
+    }
 }

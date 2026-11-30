@@ -234,4 +234,6 @@
     <string name="status_ui_error">Si è verificato un errore: %1$s</string>
     <string name="status_dismiss">Chiudi</string>
     <string name="drop_overlay">Rilascia qui video MP4, una cartella, file .osd/.srt o un font .png</string>
+    <string name="folder_chooser_videos">Video MP4 qui</string>
+    <string name="folder_chooser_no_videos">Nessun video MP4</string>
 </resources>

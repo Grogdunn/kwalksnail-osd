@@ -234,4 +234,6 @@
     <string name="status_ui_error">Something went wrong: %1$s</string>
     <string name="status_dismiss">Dismiss</string>
     <string name="drop_overlay">Drop MP4 videos, a folder, .osd/.srt files or a .png font</string>
+    <string name="folder_chooser_videos">MP4 videos here</string>
+    <string name="folder_chooser_no_videos">No MP4 videos</string>
 </resources>

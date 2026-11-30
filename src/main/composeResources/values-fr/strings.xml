@@ -234,4 +234,6 @@
     <string name="status_ui_error">Une erreur est survenue : %1$s</string>
     <string name="status_dismiss">Fermer</string>
     <string name="drop_overlay">Déposez des vidéos MP4, un dossier, des fichiers .osd/.srt ou une police .png</string>
+    <string name="folder_chooser_videos">Vidéos MP4 ici</string>
+    <string name="folder_chooser_no_videos">Aucune vidéo MP4</string>
 </resources>

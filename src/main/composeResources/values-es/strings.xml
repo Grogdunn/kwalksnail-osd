@@ -234,4 +234,6 @@
     <string name="status_ui_error">Algo ha fallado: %1$s</string>
     <string name="status_dismiss">Cerrar</string>
     <string name="drop_overlay">Suelta vídeos MP4, una carpeta, archivos .osd/.srt o una fuente .png</string>
+    <string name="folder_chooser_videos">Vídeos MP4 aquí</string>
+    <string name="folder_chooser_no_videos">Ningún vídeo MP4</string>
 </resources>
