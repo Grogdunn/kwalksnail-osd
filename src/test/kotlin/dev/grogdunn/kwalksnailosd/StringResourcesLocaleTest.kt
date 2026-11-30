@@ -96,7 +96,7 @@ class StringResourcesLocaleTest {
     )
 
     private companion object {
-        val LOCALES = listOf("it", "es", "de", "fr")
+        val LOCALES = listOf("it", "es", "de", "fr", "zh-rCN")
         val PLACEHOLDER: Regex = Regex("""%\d+\$[ds]""")
         val INVALID_PLACEHOLDER: Regex = Regex("""%(?!\d+\$[ds])(?:\d+\$)?[a-zA-Z]""")
     }
