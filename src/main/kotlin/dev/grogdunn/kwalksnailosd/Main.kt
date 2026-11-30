@@ -1007,7 +1007,7 @@ private fun StatusBar(
                         Text(
                             stringResource(
                                 Res.string.status_folder_loaded,
-                                list.folder.fileName.toString(),
+                                list.folder.displayName(),
                                 list.included().size,
                                 list.entries.size,
                             ),
