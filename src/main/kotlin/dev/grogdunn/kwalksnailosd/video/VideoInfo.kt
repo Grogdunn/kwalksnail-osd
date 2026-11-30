@@ -10,4 +10,5 @@ data class VideoInfo(
     val frameRate: Double,
     val frameNumber: Int,
     val hasAudio: Boolean,
+    val bitrateBitsPerSecond: Long? = null,
 )

@@ -19,6 +19,8 @@ data class BurnSettings(
     val offsetX: Int,
     val offsetY: Int,
     val adjustPlaybackSpeed: Boolean,
+    val outputResolution: OutputResolution = OutputResolution.Original,
+    val bitrateAuto: Boolean = false,
 )
 
 fun BurnSettings.withOffset(offset: OsdOffset?): BurnSettings =
