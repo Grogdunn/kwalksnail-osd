@@ -1135,6 +1135,8 @@ private fun VideoPreviewAndControls(
     val state = stateHolder.state
     val maxFrames = (state.videoInfo?.frameNumber?.toFloat() ?: 1.0f).coerceAtLeast(1.0f)
     val isControlsEnabled = state.videoInfo != null && state.osd != null && state.font != null
+    // While burning the slider follows the burn and cannot be dragged.
+    val canSeek = isControlsEnabled && !state.isBurning
 
     Column(
         modifier = modifier
@@ -1184,7 +1186,7 @@ private fun VideoPreviewAndControls(
             }
         }
 
-        if (state.clipList != null) return@Column
+        if (state.clipList != null && state.previewClipId == null) return@Column
 
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -1228,7 +1230,7 @@ private fun VideoPreviewAndControls(
                     value = state.selectedFrame.coerceIn(0f, maxFrames),
                     onValueChange = { stateHolder.onFrameSelected(it) },
                     valueRange = 0.0f..maxFrames,
-                    enabled = isControlsEnabled,
+                    enabled = canSeek,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -1243,7 +1245,7 @@ private fun VideoPreviewAndControls(
                             val next = (state.selectedFrame - 10f).coerceAtLeast(0f)
                             stateHolder.onFrameSelected(next)
                         },
-                        enabled = isControlsEnabled && state.selectedFrame > 0,
+                        enabled = canSeek && state.selectedFrame > 0,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     ) {
                         Text("-10", fontSize = 11.sp)
@@ -1254,7 +1256,7 @@ private fun VideoPreviewAndControls(
                             val next = (state.selectedFrame - 1f).coerceAtLeast(0f)
                             stateHolder.onFrameSelected(next)
                         },
-                        enabled = isControlsEnabled && state.selectedFrame > 0,
+                        enabled = canSeek && state.selectedFrame > 0,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     ) {
                         Text("-1", fontSize = 11.sp)
@@ -1267,7 +1269,7 @@ private fun VideoPreviewAndControls(
                             val next = (state.selectedFrame + 1f).coerceAtMost(maxFrames)
                             stateHolder.onFrameSelected(next)
                         },
-                        enabled = isControlsEnabled && state.selectedFrame < maxFrames,
+                        enabled = canSeek && state.selectedFrame < maxFrames,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     ) {
                         Text("+1", fontSize = 11.sp)
@@ -1278,7 +1280,7 @@ private fun VideoPreviewAndControls(
                             val next = (state.selectedFrame + 10f).coerceAtMost(maxFrames)
                             stateHolder.onFrameSelected(next)
                         },
-                        enabled = isControlsEnabled && state.selectedFrame < maxFrames,
+                        enabled = canSeek && state.selectedFrame < maxFrames,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     ) {
                         Text("+10", fontSize = 11.sp)

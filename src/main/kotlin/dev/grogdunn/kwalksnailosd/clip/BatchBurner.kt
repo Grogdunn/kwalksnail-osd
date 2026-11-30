@@ -1,5 +1,6 @@
 package dev.grogdunn.kwalksnailosd.clip
 
+import dev.grogdunn.kwalksnailosd.video.PreviewFrameCallback
 import dev.grogdunn.kwalksnailosd.generated.resources.Res
 import dev.grogdunn.kwalksnailosd.generated.resources.batch_job_no_osd
 import dev.grogdunn.kwalksnailosd.generated.resources.batch_job_no_video
@@ -75,7 +76,7 @@ class BatchBurner(
         settings: BurnSettings,
         srtOptions: SrtOptions,
         onProgress: (BurnProgress) -> Unit,
-        onPreviewFrame: (BufferedImage) -> Unit,
+        onPreviewFrame: PreviewFrameCallback,
         isCancelled: () -> Boolean,
     ) -> BurnResult,
 ) {
@@ -85,7 +86,7 @@ class BatchBurner(
         settings: BurnSettings,
         srtOptions: SrtOptions = SrtOptions(),
         onJobState: (id: String, state: BatchJobState) -> Unit = { _, _ -> },
-        onPreviewFrame: (BufferedImage) -> Unit = {},
+        onPreviewFrame: (jobId: String, frameIndex: Int, image: BufferedImage) -> Unit = { _, _, _ -> },
         isCancelled: () -> Boolean = { false },
     ): BatchSummary {
         val states = linkedMapOf<String, BatchJobState>()
@@ -110,7 +111,7 @@ class BatchBurner(
                     settings.withOffset(job.offset),
                     srtOptions,
                     { progress -> emit(job.id, BatchJobState.Running(progress.fraction, progress.message)) },
-                    onPreviewFrame,
+                    { frameIndex, image -> onPreviewFrame(job.id, frameIndex, image) },
                     isCancelled,
                 )
                 emit(job.id, BatchJobState.Done(result))

@@ -14,6 +14,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.io.path.exists
 import kotlin.io.path.writeBytes
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -42,6 +43,7 @@ class BurnPreviewTest {
             val beforeBurn = assertNotNull(holder.state.bitmap, "loading the font renders the current frame")
 
             val seen = mutableListOf<ImageBitmap>()
+            val frames = mutableListOf<Int>()
             val output = directory.resolve("out.mp4")
             SwingUtilities.invokeAndWait { holder.startBurn(output) }
             val deadline = System.nanoTime() + 60_000_000_000L
@@ -50,6 +52,11 @@ class BurnPreviewTest {
                 SwingUtilities.invokeAndWait {
                     burning = holder.state.isBurning
                     holder.state.bitmap?.let { if (it !== beforeBurn && seen.none { known -> known === it }) seen += it }
+                    if (burning) {
+                        holder.onFrameSelected(3f)
+                        val frame = holder.state.selectedFrame.toInt()
+                        if (frames.lastOrNull() != frame) frames += frame
+                    }
                 }
                 Thread.sleep(5)
             }
@@ -57,6 +64,10 @@ class BurnPreviewTest {
             assertTrue(output.exists(), holder.state.burnError ?: "no output")
             assertTrue(seen.isNotEmpty(), "the preview never changed during the burn")
             assertTrue(seen.all { it.width <= 960 }, "previews are downscaled")
+            assertTrue(frames.all { it % 100 == 0 }, "the slider only moves with the preview, seeking is ignored: $frames")
+            assertEquals(frames.sorted(), frames, "the slider moves forward with the burn: $frames")
+            assertTrue(frames.last() >= 200, "the slider reached later frames: $frames")
+            assertEquals(frames.last(), holder.state.selectedFrame.toInt(), "the slider stays where the burn left it")
         }
         directory.toFile().deleteRecursively()
     }

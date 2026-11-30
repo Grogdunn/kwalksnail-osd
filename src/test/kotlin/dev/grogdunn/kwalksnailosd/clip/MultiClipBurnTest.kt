@@ -46,7 +46,7 @@ class MultiClipBurnTest {
         val output = directory.resolve("joined.mp4")
         val messages = mutableListOf<String>()
         var maxFraction = 0f
-        var previews = 0
+        val previewAt = mutableListOf<Pair<Int, Int>>()
 
         val result = MultiClipBurner(ffmpeg).burn(
             clips = listOf(first, second),
@@ -57,12 +57,12 @@ class MultiClipBurnTest {
                 messages += progress.message
                 maxFraction = maxOf(maxFraction, progress.fraction)
             },
-            onPreviewFrame = { previews += 1 },
+            onPreviewFrame = { clipIndex, frameIndex, _ -> previewAt += clipIndex to frameIndex },
         )
 
         assertTrue(output.exists())
         assertTrue(result.framesWritten > 0)
-        assertEquals(2, previews, "one preview at the first frame of each 10-frame clip")
+        assertEquals(listOf(0 to 0, 1 to 0), previewAt, "one preview at the first frame of each 10-frame clip")
         val firstClip = messages.indexOfFirst { it.contains("1/2") }
         val secondClip = messages.indexOfFirst { it.contains("2/2") }
         assertTrue(firstClip >= 0, messages.joinToString(" | "))

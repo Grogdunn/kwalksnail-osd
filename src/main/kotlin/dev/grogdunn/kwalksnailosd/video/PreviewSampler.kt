@@ -10,12 +10,15 @@ const val PREVIEW_EVERY_FRAMES = 100
 /** Longest edge of a live preview frame; the preview pane is never much larger. */
 const val PREVIEW_MAX_EDGE = 960
 
+/** Receives a downscaled live preview and the index of the source frame it shows. */
+typealias PreviewFrameCallback = (frameIndex: Int, image: BufferedImage) -> Unit
+
 /**
  * Passes frame 0 and then every [everyFrames]-th frame to [callback], downscaled, so the UI
  * follows a burn without converting every frame on the UI thread.
  */
 class PreviewSampler(
-    private val callback: (BufferedImage) -> Unit,
+    private val callback: PreviewFrameCallback,
     private val everyFrames: Int = PREVIEW_EVERY_FRAMES,
     private val maxEdge: Int = PREVIEW_MAX_EDGE,
 ) {
@@ -26,7 +29,7 @@ class PreviewSampler(
     fun wants(frameIndex: Int): Boolean = frameIndex % everyFrames == 0
 
     fun offer(frameIndex: Int, image: BufferedImage) {
-        if (wants(frameIndex)) callback(downscalePreview(image, maxEdge))
+        if (wants(frameIndex)) callback(frameIndex, downscalePreview(image, maxEdge))
     }
 }
 

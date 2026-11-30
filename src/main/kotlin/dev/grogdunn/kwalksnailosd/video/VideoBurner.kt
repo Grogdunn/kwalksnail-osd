@@ -62,7 +62,7 @@ class VideoBurner(
         isCancelled: () -> Boolean = { false },
         srt: SrtFile? = null,
         srtOptions: SrtOptions = SrtOptions(),
-        onPreviewFrame: ((BufferedImage) -> Unit)? = null,
+        onPreviewFrame: PreviewFrameCallback? = null,
         copyAudio: Boolean? = null,
         scaleTo: VideoSize? = null,
     ): BurnResult {
@@ -90,7 +90,7 @@ class VideoBurner(
         isCancelled: () -> Boolean,
         srt: SrtFile?,
         srtOptions: SrtOptions,
-        onPreviewFrame: ((BufferedImage) -> Unit)?,
+        onPreviewFrame: PreviewFrameCallback?,
         copyAudio: Boolean?,
         scaleTo: VideoSize?,
     ): BurnResult {
@@ -158,7 +158,7 @@ class VideoBurner(
         isCancelled: () -> Boolean,
         srt: SrtFile?,
         srtOptions: SrtOptions,
-        onPreviewFrame: ((BufferedImage) -> Unit)?,
+        onPreviewFrame: PreviewFrameCallback?,
         copyAudio: Boolean,
         scaleTo: VideoSize? = null,
     ): BurnResult {
