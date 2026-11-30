@@ -224,4 +224,14 @@
         <item quantity="one">%1$d cue, senza distanza</item>
         <item quantity="other">%1$d cue, senza distanza</item>
     </plurals>
+    <string name="clips_open_path">Percorso…</string>
+    <string name="open_path_label">Percorso di file o cartella</string>
+    <string name="open_path_open">Apri</string>
+    <string name="open_path_cancel">Annulla</string>
+    <string name="open_path_empty">Scrivi o incolla prima un percorso di file o cartella.</string>
+    <string name="open_path_missing">Non trovato: %1$s</string>
+    <string name="open_path_unsupported">Non supportato: %1$s</string>
+    <string name="status_ui_error">Si è verificato un errore: %1$s</string>
+    <string name="status_dismiss">Chiudi</string>
+    <string name="drop_overlay">Rilascia qui video MP4, una cartella, file .osd/.srt o un font .png</string>
 </resources>

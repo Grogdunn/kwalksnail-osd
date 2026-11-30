@@ -1,6 +1,8 @@
 package dev.grogdunn.kwalksnailosd
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ButtonDefaults
@@ -30,22 +34,45 @@ import androidx.compose.material.OutlinedButton
 import androidx.compose.material.Slider
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
+import androidx.compose.material.OutlinedTextField
+import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
+import androidx.compose.ui.draganddrop.awtTransferable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DefaultWindowExceptionHandlerFactory
+import androidx.compose.ui.window.LocalWindowExceptionHandlerFactory
 import androidx.compose.ui.window.MenuBar
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowExceptionHandler
+import androidx.compose.ui.window.WindowExceptionHandlerFactory
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import dev.grogdunn.kwalksnailosd.generated.resources.*
@@ -56,59 +83,111 @@ import dev.grogdunn.kwalksnailosd.video.VideoCodec
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import java.awt.Toolkit
+import java.awt.datatransfer.DataFlavor
 import java.time.Duration
+import javax.swing.SwingUtilities
 import kotlin.math.roundToInt
 
-fun main() = application {
-    val stateHolder = remember { AppStateHolder() }
-    val windowState = rememberWindowState(width = 1280.dp, height = 800.dp)
+@OptIn(ExperimentalComposeUiApi::class)
+fun main() {
+    application {
+        val stateHolder = remember { AppStateHolder() }
+        val windowState = rememberWindowState(width = 1280.dp, height = 800.dp)
 
-    DisposableEffect(stateHolder) {
-        onDispose {
-            stateHolder.close()
-        }
-    }
-
-    Window(
-        onCloseRequest = {
-            stateHolder.close()
-            exitApplication()
-        },
-        title = stringResource(Res.string.window_title),
-        state = windowState,
-        icon = painterResource(Res.drawable.app_icon),
-    ) {
-        val openVideoTitle = stringResource(Res.string.dialog_open_video)
-        val openOsdTitle = stringResource(Res.string.dialog_open_osd)
-        val openSrtTitle = stringResource(Res.string.dialog_open_srt)
-        val openFontTitle = stringResource(Res.string.dialog_open_font)
-        MenuBar {
-            Menu(
-                stringResource(Res.string.menu_file),
-                mnemonic = stringResource(Res.string.menu_file_mnemonic).single(),
-            ) {
-                Item(stringResource(Res.string.menu_open_video), onClick = {
-                    desktopFileDialog(openVideoTitle, allowedExtensions = listOf("mp4"), onCloseRequest = stateHolder::onFilePickerClosed)
-                })
-                Item(stringResource(Res.string.menu_open_osd), onClick = {
-                    desktopFileDialog(openOsdTitle, allowedExtensions = listOf("osd"), onCloseRequest = stateHolder::onFilePickerClosed)
-                })
-                Item(stringResource(Res.string.menu_open_srt), onClick = {
-                    desktopFileDialog(openSrtTitle, allowedExtensions = listOf("srt"), onCloseRequest = stateHolder::onFilePickerClosed)
-                })
-                Item(stringResource(Res.string.menu_open_font), onClick = {
-                    desktopFileDialog(openFontTitle, allowedExtensions = listOf("png"), onCloseRequest = stateHolder::onFontFilePickerClosed)
-                })
-                Separator()
-                Item(stringResource(Res.string.menu_exit), onClick = {
-                    stateHolder.close()
-                    exitApplication()
-                })
+        DisposableEffect(stateHolder) {
+            onDispose {
+                stateHolder.close()
             }
         }
 
-        App(stateHolder = stateHolder)
+        var windowGeneration by remember { mutableStateOf(0) }
+        val exceptionHandler = remember(stateHolder) {
+            recoveringExceptionHandler(stateHolder, CrashLoopGuard()) { windowGeneration += 1 }
+        }
+
+        CompositionLocalProvider(LocalWindowExceptionHandlerFactory provides exceptionHandler) {
+            key(windowGeneration) {
+                Window(
+                    onCloseRequest = {
+                        stateHolder.close()
+                        exitApplication()
+                    },
+                    title = stringResource(Res.string.window_title),
+                    state = windowState,
+                    icon = painterResource(Res.drawable.app_icon),
+                    onKeyEvent = { event -> pasteShortcut(event, stateHolder) },
+                ) {
+                    val openVideoTitle = stringResource(Res.string.dialog_open_video)
+                    val openOsdTitle = stringResource(Res.string.dialog_open_osd)
+                    val openSrtTitle = stringResource(Res.string.dialog_open_srt)
+                    val openFontTitle = stringResource(Res.string.dialog_open_font)
+                    MenuBar {
+                        Menu(
+                            stringResource(Res.string.menu_file),
+                            mnemonic = stringResource(Res.string.menu_file_mnemonic).single(),
+                        ) {
+                            Item(stringResource(Res.string.menu_open_video), onClick = {
+                                desktopFileDialog(openVideoTitle, allowedExtensions = listOf("mp4"), onCloseRequest = stateHolder::onFilePickerClosed)
+                            })
+                            Item(stringResource(Res.string.menu_open_osd), onClick = {
+                                desktopFileDialog(openOsdTitle, allowedExtensions = listOf("osd"), onCloseRequest = stateHolder::onFilePickerClosed)
+                            })
+                            Item(stringResource(Res.string.menu_open_srt), onClick = {
+                                desktopFileDialog(openSrtTitle, allowedExtensions = listOf("srt"), onCloseRequest = stateHolder::onFilePickerClosed)
+                            })
+                            Item(stringResource(Res.string.menu_open_font), onClick = {
+                                desktopFileDialog(openFontTitle, allowedExtensions = listOf("png"), onCloseRequest = stateHolder::onFontFilePickerClosed)
+                            })
+                            Separator()
+                            Item(stringResource(Res.string.menu_exit), onClick = {
+                                stateHolder.close()
+                                exitApplication()
+                            })
+                        }
+                    }
+
+                    App(stateHolder = stateHolder)
+                }
+            }
+        }
     }
+}
+
+/**
+ * A composition that threw cannot recover, so the window is rebuilt on a clean state
+ * and the error goes to the status bar. A crash loop falls back to Compose's dialog.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+private fun recoveringExceptionHandler(
+    stateHolder: AppStateHolder,
+    guard: CrashLoopGuard,
+    rebuildWindow: () -> Unit,
+) = WindowExceptionHandlerFactory { window ->
+    WindowExceptionHandler { throwable ->
+        if (guard.allowRecovery(System.currentTimeMillis())) {
+            SwingUtilities.invokeLater {
+                stateHolder.onUiException(throwable)
+                rebuildWindow()
+            }
+        } else {
+            DefaultWindowExceptionHandlerFactory.exceptionHandler(window).onException(throwable)
+        }
+    }
+}
+
+private fun pasteShortcut(event: KeyEvent, stateHolder: AppStateHolder): Boolean {
+    if (event.type != KeyEventType.KeyDown || event.key != Key.V) return false
+    if (!event.isCtrlPressed && !event.isMetaPressed) return false
+    if (stateHolder.state.isBurning) return false
+    val paths = try {
+        pathsFromTransferable(Toolkit.getDefaultToolkit().systemClipboard.getContents(null) ?: return false)
+    } catch (_: Exception) {
+        return false
+    }
+    if (paths.isEmpty()) return false
+    stateHolder.openPaths(paths)
+    return true
 }
 
 @Composable
@@ -132,36 +211,96 @@ fun App(stateHolder: AppStateHolder = remember { AppStateHolder() }) {
     }
 
     MaterialTheme {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Area Principale (Sidebar + Preview e Slider)
-            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                // Barra laterale per la gestione dei file e informazioni
-                LeftSidebarPanel(
-                    stateHolder = stateHolder,
-                    modifier = Modifier.width(320.dp).fillMaxHeight()
-                )
+        FileDropArea(stateHolder) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Area Principale (Sidebar + Preview e Slider)
+                Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    // Barra laterale per la gestione dei file e informazioni
+                    LeftSidebarPanel(
+                        stateHolder = stateHolder,
+                        modifier = Modifier.width(320.dp).fillMaxHeight()
+                    )
 
-                Divider(modifier = Modifier.fillMaxHeight().width(1.dp))
+                    Divider(modifier = Modifier.fillMaxHeight().width(1.dp))
 
-                // Area Preview Video con lo Slider posizionato sempre sotto
-                VideoPreviewAndControls(
+                    // Area Preview Video con lo Slider posizionato sempre sotto
+                    VideoPreviewAndControls(
+                        stateHolder = stateHolder,
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    )
+                    Divider(modifier = Modifier.fillMaxHeight().width(1.dp))
+                    RightSidebarPanel(
+                        stateHolder = stateHolder,
+                        modifier = Modifier.width(320.dp).fillMaxHeight()
+                    )
+                }
+
+                Divider(modifier = Modifier.fillMaxWidth().height(1.dp))
+
+                // Barra di stato in basso
+                StatusBar(
                     stateHolder = stateHolder,
-                    modifier = Modifier.weight(1f).fillMaxHeight()
-                )
-                Divider(modifier = Modifier.fillMaxHeight().width(1.dp))
-                RightSidebarPanel(
-                    stateHolder = stateHolder,
-                    modifier = Modifier.width(320.dp).fillMaxHeight()
+                    modifier = Modifier.fillMaxWidth().height(30.dp)
                 )
             }
+        }
+    }
+}
 
-            Divider(modifier = Modifier.fillMaxWidth().height(1.dp))
+@OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
+@Composable
+private fun FileDropArea(stateHolder: AppStateHolder, content: @Composable () -> Unit) {
+    var dragging by remember { mutableStateOf(false) }
+    val target = remember(stateHolder) {
+        object : DragAndDropTarget {
+            override fun onEntered(event: DragAndDropEvent) {
+                dragging = true
+            }
 
-            // Barra di stato in basso
-            StatusBar(
-                stateHolder = stateHolder,
-                modifier = Modifier.fillMaxWidth().height(30.dp)
-            )
+            override fun onExited(event: DragAndDropEvent) {
+                dragging = false
+            }
+
+            override fun onEnded(event: DragAndDropEvent) {
+                dragging = false
+            }
+
+            override fun onDrop(event: DragAndDropEvent): Boolean {
+                dragging = false
+                val paths = pathsFromTransferable(event.awtTransferable)
+                if (paths.isEmpty()) return false
+                stateHolder.openPaths(paths)
+                return true
+            }
+        }
+    }
+    Box(
+        modifier = Modifier.fillMaxSize().dragAndDropTarget(
+            shouldStartDragAndDrop = { event ->
+                !stateHolder.state.isBurning &&
+                    event.awtTransferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor)
+            },
+            target = target,
+        )
+    ) {
+        content()
+        if (dragging) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colors.primary.copy(alpha = 0.15f))
+                    .border(3.dp, MaterialTheme.colors.primary, RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(shape = RoundedCornerShape(8.dp), elevation = 6.dp) {
+                    Text(
+                        stringResource(Res.string.drop_overlay),
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                        style = MaterialTheme.typography.subtitle1,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
         }
     }
 }
@@ -179,6 +318,7 @@ private fun LeftSidebarPanel(
     val openOsdTitle = stringResource(Res.string.dialog_open_osd)
     val openSrtTitle = stringResource(Res.string.dialog_open_srt)
     val openFontTitle = stringResource(Res.string.dialog_open_font)
+    var pathEntryOpen by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -193,12 +333,31 @@ private fun LeftSidebarPanel(
             fontWeight = FontWeight.Bold
         )
 
-        OutlinedButton(
-            onClick = { desktopFolderDialog(openFolderTitle) { stateHolder.onFolderPicked(it) } },
-            enabled = !state.isBurning,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(Res.string.clips_open_folder), fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = { desktopFolderDialog(openFolderTitle) { stateHolder.onFolderPicked(it) } },
+                enabled = !state.isBurning,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(stringResource(Res.string.clips_open_folder), fontSize = 12.sp)
+            }
+            OutlinedButton(
+                onClick = { pathEntryOpen = !pathEntryOpen },
+                enabled = !state.isBurning,
+            ) {
+                Text(stringResource(Res.string.clips_open_path), fontSize = 12.sp)
+            }
+        }
+
+        if (pathEntryOpen) {
+            PathEntry(
+                enabled = !state.isBurning,
+                onOpen = { text ->
+                    stateHolder.openTypedPath(text)
+                    if (stateHolder.state.uiError == null) pathEntryOpen = false
+                },
+                onCancel = { pathEntryOpen = false },
+            )
         }
 
         OutlinedButton(
@@ -257,6 +416,31 @@ private fun LeftSidebarPanel(
     }
 }
 
+
+@Composable
+private fun PathEntry(enabled: Boolean, onOpen: (String) -> Unit, onCancel: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it },
+            label = { Text(stringResource(Res.string.open_path_label), fontSize = 12.sp) },
+            singleLine = true,
+            enabled = enabled,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { onOpen(text) }),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { onOpen(text) }, enabled = enabled) {
+                Text(stringResource(Res.string.open_path_open), fontSize = 12.sp)
+            }
+            TextButton(onClick = onCancel) {
+                Text(stringResource(Res.string.open_path_cancel), fontSize = 12.sp)
+            }
+        }
+    }
+}
 
 @Composable
 private fun RightSidebarPanel(
@@ -983,6 +1167,20 @@ private fun StatusBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 when {
+                    state.uiError != null -> {
+                        Text(
+                            state.uiError,
+                            style = MaterialTheme.typography.caption,
+                            color = MaterialTheme.colors.error,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        TextButton(onClick = stateHolder::dismissUiError) {
+                            Text(stringResource(Res.string.status_dismiss), fontSize = 11.sp)
+                        }
+                    }
+
                     state.isBurning -> {
                         CircularProgressIndicator(modifier = Modifier.height(12.dp).width(12.dp), strokeWidth = 2.dp)
                         Text(state.burnMessage ?: stringResource(Res.string.status_exporting), style = MaterialTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
