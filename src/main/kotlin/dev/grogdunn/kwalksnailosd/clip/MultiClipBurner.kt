@@ -54,7 +54,7 @@ class MultiClipBurner(
         settings: BurnSettings,
         output: Path,
         onProgress: (BurnProgress) -> Unit = {},
-        onPreviewFrame: (BufferedImage) -> Unit = {},
+        onPreviewFrame: (clipIndex: Int, frameIndex: Int, image: BufferedImage) -> Unit = { _, _, _ -> },
         isCancelled: () -> Boolean = { false },
         srtOptions: SrtOptions = SrtOptions(),
         targetSize: VideoSize? = null,
@@ -83,7 +83,7 @@ class MultiClipBurner(
                     isCancelled = isCancelled,
                     srt = clip.srt,
                     srtOptions = srtOptions,
-                    onPreviewFrame = onPreviewFrame,
+                    onPreviewFrame = { frameIndex, image -> onPreviewFrame(index, frameIndex, image) },
                     copyAudio = false,
                     scaleTo = targetSize,
                 )

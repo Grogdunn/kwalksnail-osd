@@ -158,7 +158,9 @@ The executable is not signed.
 2. Start Walksnail OSD.
 3. Open the `.mp4`. When the `.osd` and the `.srt` share that file name and that folder, the app selects them too.
 4. Open the PNG OSD font.
-5. Move the frame slider. The OSD for that moment is drawn on the frame.
+5. The first frame is drawn with its OSD once the video, the `.osd` and the font are loaded. Move the frame slider to see another moment.
+
+During a burn or an OSD export, the preview, the frame counter, the time and the slider follow the output every 100 frames. In folder and batch mode they show the frame of the clip being burned, and that clip is highlighted in the list. The slider can't be moved while a burn runs. When the burn ends or is cancelled, the slider stays on the last frame shown. Move it to see any frame again.
 
 You can also open each file from the **File** menu or from the file list. In English the menu entries are **Open MP4 video...**, **Open OSD file...**, **Open SRT subtitles...**, and **Open OSD font...**. Those labels follow the system language.
 

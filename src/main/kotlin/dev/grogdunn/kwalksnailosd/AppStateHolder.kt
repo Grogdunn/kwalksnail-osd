@@ -582,6 +582,7 @@ class AppStateHolder(
     }
 
     fun onFrameSelected(selectedFrame: Float) {
+        if (state.isBurning) return
         val mp4 = previewVideoPath() ?: return
         val videoInfo = state.videoInfo ?: return
         val osd = state.osd ?: return
@@ -802,10 +803,11 @@ class AppStateHolder(
     private fun osdExportSource(): OsdExportSource? {
         val list = state.clipList
         if (list != null) {
-            val info = list.included().firstOrNull()?.info ?: return null
+            val entry = list.included().firstOrNull() ?: return null
+            val info = entry.info
             val videoInfo = info.videoInfo ?: return null
             val osd = info.osd ?: return null
-            return OsdExportSource(videoInfo, osd, info.srt)
+            return OsdExportSource(videoInfo, osd, info.srt, clipId = entry.id)
         }
         val videoInfo = state.videoInfo ?: return null
         val osd = state.osd ?: return null
@@ -907,7 +909,7 @@ class AppStateHolder(
                         isCancelled = { !burnScope.isActive },
                         srt = srt,
                         srtOptions = srtOptions,
-                        onPreviewFrame = { frame -> publishPreview(generation, frame) },
+                        onPreviewFrame = { frameIndex, image -> publishPreview(generation, null, frameIndex, image) },
                     )
                 }
                 SwingUtilities.invokeLater {
@@ -1008,7 +1010,7 @@ class AppStateHolder(
                     settings = settings,
                     srtOptions = srtOptions,
                     onJobState = { id, jobState -> publishBatchJob(generation, jobs, id, jobState) },
-                    onPreviewFrame = { frame -> publishPreview(generation, frame) },
+                    onPreviewFrame = { jobId, frameIndex, image -> publishPreview(generation, jobId, frameIndex, image) },
                     isCancelled = { !burnScope.isActive },
                 )
                 summary = result
@@ -1056,7 +1058,8 @@ class AppStateHolder(
             try {
                 val result = withContext(Dispatchers.IO) {
                     val burnScope = this
-                    val prepared = list.included().map { entry ->
+                    val included = list.included()
+                    val prepared = included.map { entry ->
                         val info = entry.info
                         val videoInfo = info.videoInfo
                             ?: throw VideoBurnException(info.probeError ?: uiText(Res.string.error_video_unreadable))
@@ -1076,7 +1079,9 @@ class AppStateHolder(
                         settings = settings,
                         output = output,
                         onProgress = { progress -> publishBurn(generation, progress.fraction, progress.message) },
-                        onPreviewFrame = { frame -> publishPreview(generation, frame) },
+                        onPreviewFrame = { clipIndex, frameIndex, image ->
+                            publishPreview(generation, included[clipIndex].id, frameIndex, image)
+                        },
                         isCancelled = { !burnScope.isActive },
                         srtOptions = state.srtOptions,
                         targetSize = targetSize,
@@ -1168,7 +1173,7 @@ class AppStateHolder(
                         settings = settings,
                         output = output,
                         onProgress = { progress -> publishBurn(generation, progress.fraction, progress.message) },
-                        onPreviewFrame = { frame -> publishPreview(generation, frame) },
+                        onPreviewFrame = { frameIndex, image -> publishPreview(generation, source.clipId, frameIndex, image) },
                         isCancelled = { !exportScope.isActive },
                         srt = srt,
                         srtOptions = srtOptions,
@@ -1223,10 +1228,28 @@ class AppStateHolder(
         }
     }
 
-    private fun publishPreview(generation: Int, image: BufferedImage) {
+    /**
+     * Shows a live burn frame and moves the frame counter, time and slider to it. In folder and batch
+     * mode [clipId] names the clip being burned, so the slider spans that clip's frames. The position
+     * stays where the last preview left it once the burn ends, so slider and picture still agree.
+     */
+    private fun publishPreview(generation: Int, clipId: String?, frameIndex: Int, image: BufferedImage) {
         SwingUtilities.invokeLater {
             if (generation != burnGeneration || !state.isBurning) return@invokeLater
-            state = state.copy(bitmap = image.toComposeImageBitmap())
+            val clip = clipId?.let { id -> state.clipList?.entries?.find { it.id == id } }
+            val clipVideo = clip?.info?.videoInfo
+            val clipOsd = clip?.info?.osd
+            state = if (clip != null && clipVideo != null && clipOsd != null) {
+                state.copy(
+                    bitmap = image.toComposeImageBitmap(),
+                    selectedFrame = frameIndex.toFloat(),
+                    previewClipId = clip.id,
+                    videoInfo = clipVideo,
+                    osd = clipOsd,
+                )
+            } else {
+                state.copy(bitmap = image.toComposeImageBitmap(), selectedFrame = frameIndex.toFloat())
+            }
         }
     }
 
@@ -1380,6 +1403,7 @@ private data class OsdExportSource(
     val videoInfo: VideoInfo,
     val osd: Osd,
     val srt: SrtFile?,
+    val clipId: String? = null,
 )
 
 private fun defaultPngRequiredBytes(info: VideoInfo): Long {

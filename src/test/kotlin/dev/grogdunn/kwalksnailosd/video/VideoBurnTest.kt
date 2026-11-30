@@ -105,16 +105,21 @@ class VideoBurnTest {
         renderTestSrc(ffmpeg, input, width = 160, height = 90, fps = 25, seconds = 10, withAudio = false)
         val videoInfo = VideoParser().use { it.getVideoInfo(input) }
         val previews = mutableListOf<BufferedImage>()
+        val previewFrames = mutableListOf<Int>()
         val settings = BurnSettings(VideoCodec.H264, 2, BurnEncoderPreference.Software, 0, 0, adjustPlaybackSpeed = false)
 
         val result = VideoBurner(ffmpeg).burn(
             input, directory.resolve("out.mp4"), videoInfo,
             OsdParser().parse(writeOsd(directory.resolve("clip.osd"))), magentaFont(), settings,
-            onPreviewFrame = { previews += it },
+            onPreviewFrame = { frameIndex, image ->
+                previewFrames += frameIndex
+                previews += image
+            },
         )
 
         assertEquals((result.framesWritten + 99) / 100, previews.size, "frames ${result.framesWritten}")
         assertTrue(previews.size >= 3)
+        assertEquals(previews.indices.map { it * 100 }, previewFrames, "each preview carries the frame it shows")
         val first = previews.first().getRGB(0, 0, 160, 90, null, 0, 160)
         val last = previews.last().getRGB(0, 0, 160, 90, null, 0, 160)
         assertFalse(first.contentEquals(last), "the preview must advance with the burn")

@@ -470,6 +470,60 @@ class AppStateHolderTest {
     }
 
     @Test
+    fun batchBurnMovesTheSliderThroughEachClipAndBlocksSeeking() {
+        val directory = createTempDirectory("batch-slider")
+        val frames = mapOf("a.mp4" to 120, "b.mp4" to 240)
+        val seen = mutableListOf<Triple<String?, Int, Int?>>()
+        val holder = AppStateHolder(
+            probeVideo = { path -> clipVideo().copy(frameNumber = frames.getValue(path.fileName.toString())) },
+            batchBurnerFactory = {
+                BatchBurner { job, _, _, _, _, onPreviewFrame, _ ->
+                    for (frame in listOf(0, 100)) {
+                        onPreviewFrame(frame, BufferedImage(16, 9, BufferedImage.TYPE_INT_RGB))
+                        SwingUtilities.invokeAndWait {
+                            val live = holderRef!!
+                            live.onFrameSelected(7f)
+                            val state = live.state
+                            seen += Triple(state.previewClipId, state.selectedFrame.toInt(), state.videoInfo?.frameNumber)
+                        }
+                    }
+                    BurnResult(job.output, "fake", hardware = false, framesWritten = 1, usedSoftwareFallback = false)
+                }
+            },
+        )
+        holderRef = holder
+        try {
+            val folder = Files.createDirectories(directory.resolve("clips"))
+            for (name in listOf("a", "b")) {
+                folder.resolve("$name.mp4").writeText("x")
+                writeOsd(folder.resolve("$name.osd"))
+            }
+            holder.onFilesPicked(listOf(folder.resolve("a.mp4"), folder.resolve("b.mp4")))
+            holder.onFontFilePickerClosed(fontResource("font_36x13878.png"))
+            runBlocking { holder.parseSelectedFont() }
+            holder.startBatchBurn(Files.createDirectories(directory.resolve("out")))
+            awaitNotBurning(holder)
+
+            val list = requireNotNull(holder.state.clipList)
+            val a = entryId(list, "a")
+            val b = entryId(list, "b")
+            assertEquals(
+                listOf<Triple<String?, Int, Int?>>(Triple(a, 0, 120), Triple(a, 100, 120), Triple(b, 0, 240), Triple(b, 100, 240)),
+                seen,
+                "frame counter and slider follow the clip being burned; dragging during the burn is ignored",
+            )
+            assertEquals(b, holder.state.previewClipId, "after the burn the slider stays on the last preview")
+            assertEquals(100f, holder.state.selectedFrame)
+        } finally {
+            holderRef = null
+            holder.close()
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    private var holderRef: AppStateHolder? = null
+
+    @Test
     fun clipWithoutOsdFailsWhileTheOthersStillRun() {
         val seen = mutableListOf<Path>()
         val directory = createTempDirectory("batch-no-osd")
