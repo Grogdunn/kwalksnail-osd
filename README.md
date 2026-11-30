@@ -14,7 +14,8 @@ This project is independent of Walksnail and Caddx.
 
 ## What the app does today
 
-- Opens a Walksnail DVR `.mp4`, the matching `.osd`, and a PNG OSD font.
+- Opens a Walksnail DVR `.mp4`, the matching `.osd`, and a PNG OSD font. Drag and drop, paste, or a typed path work too.
+- Keeps a local font library and picks the font for the flight controller in the `.osd`.
 - Fills in files that share the same name in the same folder.
 - Opens a folder of clips, or several MP4s, and burns them joined or one file each.
 - Draws the OSD on the video frame you select.
@@ -23,19 +24,31 @@ This project is independent of Walksnail and Caddx.
 - Writes a new MP4 with the OSD drawn into the frames, and keeps the audio.
 - Draws the Walksnail `.srt` fields you choose on the preview and on the burned video. Caddx Ascent lines and Avatar debug lines are read too.
 - Exports the OSD on its own: chroma key, ProRes 4444, VP9 with alpha, or a PNG sequence.
-- Follows the system language. The interface is available in English, Italian, Spanish, German, and French.
+- Scales the output to 720p, 1080p, 1440p, or 4K, and draws the OSD at that size.
+- Remembers your settings between runs.
+- Follows the system language, or the one picked in **Settings → Language**. The interface is available in English, Italian, Spanish, German, French, and Simplified Chinese.
 
 The downloadable builds include a Java runtime and the FFmpeg libraries used to read the video and to write H.264. You do not install Java. H.265 export needs an `ffmpeg` on your PATH that includes `libx265`. The bundled libraries do not include that encoder.
 
-Bring your own PNG OSD font. Use the font atlas from the aircraft, the same kind of PNG that Betaflight, INAV, and similar tools export. This app does not ship one.
+Bring your own PNG OSD font. Use the font atlas from the aircraft, the same kind of PNG that Betaflight, INAV, and similar tools export. This app does not ship one. See [Fonts](#fonts).
 
-English is the fallback when the system language is not one of those five.
+English is the fallback when the language is not one of those six. The Simplified Chinese text has not been reviewed by a native speaker yet. Chinese needs a CJK system font: Windows and macOS have one; on Linux install for example `fonts-noto-cjk`.
+
+The window works in three steps: **1 · Source files**, **2 · OSD font**, **3 · Export**. Export shows the output resolution and a one-line summary of codec, encoder, and bitrate. **Show advanced options** (or **Settings → Advanced options**) opens the export mode, the OSD offset, the speed correction, the codec, the bitrate, and the encoder. The SRT controls appear when an `.srt` is open or advanced options are on.
+
+## Fonts
+
+**Import ZIP…** and **Import folder…** add a font pack to the library. A goggles SD card `/userfont` folder is read through its `font_update.ini`, which names each font and its 720p and 1080p PNGs. Other PNGs are grouped by name, with size suffixes such as `_24`, `_36`, `_hd`, or `_1080p` removed, and their tile size is read from the image. Files that are not OSD font atlases are skipped. The PNGs are copied into the app settings folder, under `fonts/`, so the pack can be deleted afterwards. **Remove** deletes a font from the library.
+
+**Automatic** picks a font tagged for the flight controller in the `.osd` (BTFL, INAV, ARDU, KISS, ULTR). The tag comes from the font name, the PNG names, or the folder names. Without a match it falls back to an untagged font, then to any font. The variant is the tile size closest to the output height: 720p uses 24×36 tiles, 1080p 36×54, 1440p 48×72, 4K 72×108. Pick another library font, or **Load PNG…** a single file, to override it. A small preview of the font is drawn under the menu.
 
 ## Burn
 
 **Burn** reads the MP4, draws the OSD on each frame at the `.osd` timestamp, and writes `{name}_with_osd.mp4`. Audio is copied when the source has any.
 
-Choose H.264 or H.265 and a bitrate from 1 to 80 Mbps. **Encoder** offers Automatic, Software, or one hardware encoder that has already encoded a short test clip on this machine. Automatic uses the first hardware encoder that passes that test, and otherwise the software encoder. The test result is cached until the app exits. If the chosen hardware encoder fails while opening or while writing the file, Burn retries with the software encoder, writes that in the window, and logs it. A progress bar and **Cancel** stay on screen, and the window does not freeze. The labels follow the system language.
+**Output resolution** is Original, 720p, 1080p, 1440p, or 4K. The width follows the source aspect ratio and is rounded up to an even number. Each frame is scaled first, then the OSD and the SRT line are drawn on the scaled frame, so the glyphs stay sharp. OSD-only export keeps the source size.
+
+Choose H.264 or H.265 and a bitrate from 1 to 80 Mbps. **Auto (same as the source)** is on by default: it reads the bitrate of the source video and scales it by the change in pixel count, so a 1080p clip at 30 Mbps exported to 720p gets 14 Mbps. When the source bitrate is unknown, Auto uses 40 Mbps. **Encoder** offers Automatic, Software, or one hardware encoder that has already encoded a short test clip on this machine. Automatic uses the first hardware encoder that passes that test, and otherwise the software encoder. The test result is cached until the app exits. If the chosen hardware encoder fails while opening or while writing the file, Burn retries with the software encoder, writes that in the window, and logs it. A progress bar and **Cancel** stay on screen, and the window does not freeze. The labels follow the system language.
 
 Only encoders compiled into the ffmpeg Burn actually runs are offered, and only after the test encode succeeds. A name in `ffmpeg -encoders` is not enough: a missing driver or a missing GPU drops the encoder.
 
@@ -78,7 +91,29 @@ A Walksnail `.srt` adds flight time, sky and ground battery, signal, latency, bi
 
 The text is opaque light gray. Walksnail OSD Tool draws the same color with alpha 10. The vertical position is the top of the text.
 
+## Settings
+
+Language, codec, encoder, bitrate, output resolution, advanced options, the font library and the chosen font, the last folder, the OSD offset, the speed correction, and the resolution adaptation are saved to `settings.properties` in:
+
+- Windows: `%APPDATA%\kwalksnail-osd`
+- macOS: `~/Library/Application Support/kwalksnail-osd`
+- Linux: `$XDG_CONFIG_HOME/kwalksnail-osd`, or `~/.config/kwalksnail-osd`
+
+The file is written to a temporary file and moved into place, so a crash does not leave half a file. A missing or unreadable file starts with the defaults, and a single bad value falls back to its default without touching the others. Delete the folder to reset the app.
+
 ## Screenshots
+
+Simple mode with a folder open. The library font was picked for the Betaflight `.osd` and the 1080p output; the bitrate follows the source.
+
+![Simple mode with automatic font and 1080p output](docs/screenshots/simple-mode.png)
+
+Advanced options: codec, automatic bitrate, and encoder, each with a short explanation.
+
+![Advanced export options](docs/screenshots/advanced-options.png)
+
+The same window in Simplified Chinese, chosen from Settings → Language.
+
+![Interface in Simplified Chinese](docs/screenshots/language-zh-cn.png)
 
 The main window with no video open. Source files are on the left, the empty preview is in the center, and the SRT controls are on the right.
 
