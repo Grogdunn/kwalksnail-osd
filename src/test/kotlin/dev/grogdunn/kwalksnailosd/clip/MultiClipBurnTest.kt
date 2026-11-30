@@ -62,7 +62,7 @@ class MultiClipBurnTest {
 
         assertTrue(output.exists())
         assertTrue(result.framesWritten > 0)
-        assertTrue(previews >= 1, "preview frames: $previews")
+        assertEquals(2, previews, "one preview at the first frame of each 10-frame clip")
         val firstClip = messages.indexOfFirst { it.contains("1/2") }
         val secondClip = messages.indexOfFirst { it.contains("2/2") }
         assertTrue(firstClip >= 0, messages.joinToString(" | "))

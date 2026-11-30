@@ -193,6 +193,7 @@ class OsdExporter(
         }
         val createdDirectory = !Files.exists(output)
         val written = mutableListOf<Path>()
+        val preview = onPreviewFrame?.let { PreviewSampler(it) }
         var framesWritten = 0
         try {
             Files.createDirectories(output)
@@ -200,7 +201,7 @@ class OsdExporter(
             for (index in 0 until expectedFrames) {
                 throwIfCancelled(isCancelled)
                 val image = renderFrame(videoInfo, osd, font, settings, speedFactor, index, transparent = true, srt, srtOptions)
-                onPreviewFrame?.invoke(image)
+                preview?.offer(index, image)
                 val file = output.resolve(pngName(index))
                 if (!ImageIO.write(image, "png", file.toFile())) {
                     throw VideoBurnException(uiText(Res.string.burn_failed))
@@ -249,6 +250,7 @@ class OsdExporter(
         val process = start()
         val errors = collectStderr(process)
         discardStdout(process)
+        val preview = onPreviewFrame?.let { PreviewSampler(it) }
         var framesWritten = 0
         try {
             val speedFactor = osdPlaybackSpeedFactor(videoInfo.duration, osd.duration, settings.adjustPlaybackSpeed)
@@ -258,7 +260,7 @@ class OsdExporter(
                     val image = renderFrame(
                         videoInfo, osd, font, settings, speedFactor, index, transparent, srt, srtOptions,
                     )
-                    onPreviewFrame?.invoke(image)
+                    preview?.offer(index, image)
                     writeRaw(encoded, image, withAlpha = transparent)
                     framesWritten += 1
                     report(onProgress, framesWritten, expectedFrames, encoderName)
