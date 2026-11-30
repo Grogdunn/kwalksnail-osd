@@ -14,7 +14,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.io.path.exists
 import kotlin.io.path.writeBytes
 import kotlin.test.Test
-import kotlin.test.assertNull
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class BurnPreviewTest {
@@ -39,7 +39,7 @@ class BurnPreviewTest {
                 holder.parseSelectedFont()
             }
             holder.setBurnBitrateAuto(false)
-            assertNull(holder.state.bitmap)
+            val beforeBurn = assertNotNull(holder.state.bitmap, "loading the font renders the current frame")
 
             val seen = mutableListOf<ImageBitmap>()
             val output = directory.resolve("out.mp4")
@@ -49,7 +49,7 @@ class BurnPreviewTest {
             while (burning && System.nanoTime() < deadline) {
                 SwingUtilities.invokeAndWait {
                     burning = holder.state.isBurning
-                    holder.state.bitmap?.let { if (seen.none { known -> known === it }) seen += it }
+                    holder.state.bitmap?.let { if (it !== beforeBurn && seen.none { known -> known === it }) seen += it }
                 }
                 Thread.sleep(5)
             }
