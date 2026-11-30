@@ -30,6 +30,10 @@ import dev.grogdunn.kwalksnailosd.generated.resources.error_font_unreadable
 import dev.grogdunn.kwalksnailosd.generated.resources.error_osd_unreadable
 import dev.grogdunn.kwalksnailosd.generated.resources.error_srt_unreadable
 import dev.grogdunn.kwalksnailosd.generated.resources.error_video_unreadable
+import dev.grogdunn.kwalksnailosd.generated.resources.open_path_empty
+import dev.grogdunn.kwalksnailosd.generated.resources.open_path_missing
+import dev.grogdunn.kwalksnailosd.generated.resources.open_path_unsupported
+import dev.grogdunn.kwalksnailosd.generated.resources.status_ui_error
 import dev.grogdunn.kwalksnailosd.generated.resources.osd_export_png_no_space
 import dev.grogdunn.kwalksnailosd.osd.Osd
 import dev.grogdunn.kwalksnailosd.osd.OsdParser
@@ -77,6 +81,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.awt.Color
 import java.awt.image.BufferedImage
+import java.nio.file.Files
 import java.nio.file.Path
 import javax.swing.SwingUtilities
 import kotlin.io.path.extension
@@ -124,6 +129,7 @@ data class AppUiState(
     val batchMode: Boolean = false,
     val batchJobs: Map<String, BatchJobState> = emptyMap(),
     val adaptResolution: Boolean = true,
+    val uiError: String? = null,
 )
 
 class AppStateHolder(
@@ -178,7 +184,8 @@ class AppStateHolder(
             videoInfo = if (mp4Changed) null else state.videoInfo,
             videoError = if (mp4Changed) null else state.videoError,
             bitmap = if (mp4Changed) null else state.bitmap,
-            selectedFrame = if (mp4Changed) 0.0f else state.selectedFrame
+            selectedFrame = if (mp4Changed) 0.0f else state.selectedFrame,
+            uiError = null,
         )
     }
 
@@ -196,6 +203,7 @@ class AppStateHolder(
                 clipFolderError = exception.message ?: uiText(Res.string.error_video_unreadable),
                 batchMode = false,
                 batchJobs = emptyMap(),
+                uiError = null,
             )
         }
     }
@@ -214,6 +222,7 @@ class AppStateHolder(
                 clipFolderError = exception.message ?: uiText(Res.string.error_video_unreadable),
                 batchMode = false,
                 batchJobs = emptyMap(),
+                uiError = null,
             )
         }
     }
@@ -243,13 +252,66 @@ class AppStateHolder(
             srtError = null,
             batchMode = batchMode,
             batchJobs = emptyMap(),
+            uiError = null,
         )
     }
+
+    fun openPaths(paths: List<Path>) {
+        if (paths.isEmpty()) return
+        val (present, missing) = paths.distinct().partition { exists(it) }
+        val actions = routeDroppedPaths(present.map { DroppedPath(it, Files.isDirectory(it)) })
+        val unsupported = mutableListOf<Path>()
+        for (action in actions) {
+            when (action) {
+                is PathOpenAction.SingleFile -> onFilePickerClosed(action.path)
+                is PathOpenAction.Batch -> onFilesPicked(action.paths)
+                is PathOpenAction.Folder -> onFolderPicked(action.path)
+                is PathOpenAction.Font -> onFontFilePickerClosed(action.path)
+                is PathOpenAction.Unsupported -> unsupported += action.paths
+            }
+        }
+        val notes = buildList {
+            if (missing.isNotEmpty()) add(uiText(Res.string.open_path_missing, missing.joinToString { it.toString() }))
+            if (unsupported.isNotEmpty()) add(uiText(Res.string.open_path_unsupported, unsupported.joinToString { it.displayName() }))
+        }
+        if (notes.isNotEmpty()) state = state.copy(uiError = notes.joinToString(" · "))
+    }
+
+    fun openTypedPath(text: String) {
+        val paths = parsePastedPaths(text)
+        if (paths.isEmpty()) {
+            state = state.copy(uiError = uiText(Res.string.open_path_empty))
+        } else {
+            openPaths(paths)
+        }
+    }
+
+    fun onUiException(throwable: Throwable) {
+        logger.error(throwable) { "Uncaught UI exception" }
+        if (state.isBurning) {
+            burnGeneration += 1
+            burnJob?.cancel()
+        }
+        val detail = throwable.message?.takeIf { it.isNotBlank() } ?: throwable.javaClass.simpleName
+        state = AppUiState(uiError = uiText(Res.string.status_ui_error, detail))
+    }
+
+    fun dismissUiError() {
+        if (state.uiError != null) state = state.copy(uiError = null)
+    }
+
+    private fun exists(path: Path): Boolean =
+        try {
+            Files.exists(path)
+        } catch (exception: Exception) {
+            logger.warn(exception) { "Could not check $path" }
+            false
+        }
 
     fun onFontFilePickerClosed(path: Path?) {
         if (path == null) return
 
-        state = state.copy(selectedFont = path, font = null, fontError = null)
+        state = state.copy(selectedFont = path, font = null, fontError = null, uiError = null)
     }
 
     suspend fun parseSelectedFont() {

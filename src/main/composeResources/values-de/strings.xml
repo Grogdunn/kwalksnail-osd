@@ -224,4 +224,14 @@
         <item quantity="one">%1$d Cue, ohne Distanz</item>
         <item quantity="other">%1$d Cues, ohne Distanz</item>
     </plurals>
+    <string name="clips_open_path">Pfad…</string>
+    <string name="open_path_label">Datei- oder Ordnerpfad</string>
+    <string name="open_path_open">Öffnen</string>
+    <string name="open_path_cancel">Abbrechen</string>
+    <string name="open_path_empty">Zuerst einen Datei- oder Ordnerpfad eingeben oder einfügen.</string>
+    <string name="open_path_missing">Nicht gefunden: %1$s</string>
+    <string name="open_path_unsupported">Nicht unterstützt: %1$s</string>
+    <string name="status_ui_error">Etwas ist schiefgelaufen: %1$s</string>
+    <string name="status_dismiss">Schließen</string>
+    <string name="drop_overlay">MP4-Videos, einen Ordner, .osd/.srt-Dateien oder eine .png-Schrift hier ablegen</string>
 </resources>
