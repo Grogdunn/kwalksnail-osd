@@ -1,7 +1,9 @@
 package dev.grogdunn.kwalksnailosd
 
 import androidx.compose.ui.graphics.ImageBitmap
+import dev.grogdunn.kwalksnailosd.video.FfmpegEncoders
 import dev.grogdunn.kwalksnailosd.video.FfmpegLocator
+import dev.grogdunn.kwalksnailosd.video.forBundledFfmpeg
 import dev.grogdunn.kwalksnailosd.video.VideoCodec
 import kotlinx.coroutines.runBlocking
 import java.nio.ByteBuffer
@@ -21,9 +23,11 @@ class BurnPreviewTest {
         val directory = createTempDirectory("burn-preview-ui")
         val ffmpeg = FfmpegLocator().locateFor(VideoCodec.H264)
         val mp4 = directory.resolve("Avatar0001.mp4")
+        val encoder = requireNotNull(FfmpegEncoders.firstSoftware(ffmpeg, VideoCodec.H264)) { "no H.264 encoder in $ffmpeg" }
         run(
-            ffmpeg.toString(), "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi",
-            "-i", "testsrc2=size=320x180:rate=25", "-t", "12", "-pix_fmt", "yuv420p", "-c:v", "libx264", mp4.toString(),
+            ffmpeg,
+            "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi",
+            "-i", "testsrc2=size=320x180:rate=25", "-t", "12", "-pix_fmt", "yuv420p", "-c:v", encoder, mp4.toString(),
         )
         writeOsd(directory.resolve("Avatar0001.osd"))
         AppStateHolder().use { holder ->
@@ -57,8 +61,11 @@ class BurnPreviewTest {
         directory.toFile().deleteRecursively()
     }
 
-    private fun run(vararg command: String) {
-        val process = ProcessBuilder(*command).redirectErrorStream(true).start()
+    private fun run(ffmpeg: Path, vararg arguments: String) {
+        val process = ProcessBuilder(listOf(ffmpeg.toString()) + arguments)
+            .forBundledFfmpeg(ffmpeg)
+            .redirectErrorStream(true)
+            .start()
         val log = process.inputStream.bufferedReader().readText()
         check(process.waitFor() == 0) { log }
     }
