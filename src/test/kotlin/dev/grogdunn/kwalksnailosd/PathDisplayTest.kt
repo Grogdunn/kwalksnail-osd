@@ -8,9 +8,8 @@ import kotlin.test.assertNull
 class PathDisplayTest {
     @Test
     fun rootPathUsesItsOwnStringWhenFileNameIsNull() {
-        val root = Path.of("/")
+        val root = Path.of("").toAbsolutePath().root
         assertNull(root.fileName)
-        assertEquals("/", root.displayName())
         assertEquals(root.toString(), root.displayName())
     }
 
