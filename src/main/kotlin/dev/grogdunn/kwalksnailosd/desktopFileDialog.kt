@@ -6,7 +6,17 @@ import java.io.File
 import java.io.FilenameFilter
 import java.nio.file.Files
 import java.nio.file.Path
+import java.awt.BorderLayout
+import java.awt.Dimension
+import javax.swing.BorderFactory
+import javax.swing.DefaultListModel
+import javax.swing.JComponent
 import javax.swing.JFileChooser
+import javax.swing.JLabel
+import javax.swing.JList
+import javax.swing.JPanel
+import javax.swing.JScrollPane
+import javax.swing.UIManager
 import kotlin.io.path.extension
 
 fun desktopFileDialog(
@@ -101,6 +111,7 @@ fun desktopPngSequenceDialog(
 fun desktopFolderDialog(
     title: String,
     initialDirectory: Path? = null,
+    videoListing: FolderVideoListing? = null,
     onCloseRequest: (result: Path?) -> Unit,
 ) {
     val chooser = JFileChooser().apply {
@@ -109,11 +120,63 @@ fun desktopFolderDialog(
         if (initialDirectory != null && Files.isDirectory(initialDirectory)) {
             currentDirectory = initialDirectory.toFile()
         }
+        if (videoListing != null) accessory = folderVideoAccessory(this, videoListing)
     }
     val selected = if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
     if (selected != null) {
         onCloseRequest(selected.toPath())
     } else {
         onCloseRequest(null)
+    }
+}
+
+data class FolderVideoListing(val title: String, val emptyLabel: String)
+
+private fun folderVideoAccessory(chooser: JFileChooser, listing: FolderVideoListing): JComponent {
+    val model = DefaultListModel<String>()
+    val list = JList(model).apply {
+        isEnabled = false
+        visibleRowCount = 12
+    }
+    fun refresh() {
+        val folder = chooser.selectedFile?.takeIf { it.isDirectory } ?: chooser.currentDirectory
+        model.clear()
+        val videos = folder?.let { videosIn(it.toPath()) }.orEmpty()
+        if (videos.isEmpty()) model.addElement(listing.emptyLabel) else videos.forEach(model::addElement)
+    }
+    chooser.addPropertyChangeListener { event ->
+        if (event.propertyName == JFileChooser.DIRECTORY_CHANGED_PROPERTY ||
+            event.propertyName == JFileChooser.SELECTED_FILE_CHANGED_PROPERTY
+        ) {
+            refresh()
+        }
+    }
+    refresh()
+    return JPanel(BorderLayout(0, 4)).apply {
+        border = BorderFactory.createEmptyBorder(0, 8, 0, 0)
+        preferredSize = Dimension(220, 0)
+        add(JLabel(listing.title), BorderLayout.NORTH)
+        add(JScrollPane(list), BorderLayout.CENTER)
+    }
+}
+
+internal fun videosIn(folder: Path): List<String> =
+    try {
+        Files.list(folder).use { stream ->
+            stream.filter { Files.isRegularFile(it) && it.extension.equals("mp4", ignoreCase = true) }
+                .map { it.displayName() }
+                .sorted()
+                .toList()
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+fun useNativeLookAndFeel() {
+    val os = System.getProperty("os.name").orEmpty().lowercase()
+    if (!os.contains("win") && !os.contains("mac")) return
+    try {
+        UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName())
+    } catch (_: Exception) {
     }
 }

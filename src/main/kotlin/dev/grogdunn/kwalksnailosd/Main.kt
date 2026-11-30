@@ -91,6 +91,7 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
+    useNativeLookAndFeel()
     application {
         val stateHolder = remember { AppStateHolder() }
         val windowState = rememberWindowState(width = 1280.dp, height = 800.dp)
@@ -318,6 +319,10 @@ private fun LeftSidebarPanel(
     val openOsdTitle = stringResource(Res.string.dialog_open_osd)
     val openSrtTitle = stringResource(Res.string.dialog_open_srt)
     val openFontTitle = stringResource(Res.string.dialog_open_font)
+    val videoListing = FolderVideoListing(
+        title = stringResource(Res.string.folder_chooser_videos),
+        emptyLabel = stringResource(Res.string.folder_chooser_no_videos),
+    )
     var pathEntryOpen by remember { mutableStateOf(false) }
 
     Column(
@@ -335,7 +340,7 @@ private fun LeftSidebarPanel(
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                onClick = { desktopFolderDialog(openFolderTitle) { stateHolder.onFolderPicked(it) } },
+                onClick = { desktopFolderDialog(openFolderTitle, videoListing = videoListing) { stateHolder.onFolderPicked(it) } },
                 enabled = !state.isBurning,
                 modifier = Modifier.weight(1f)
             ) {
