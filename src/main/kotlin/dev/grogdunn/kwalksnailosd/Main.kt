@@ -268,8 +268,8 @@ fun App(stateHolder: AppStateHolder = remember { AppStateHolder() }) {
         state.selectedMp4?.let { stateHolder.parseSelectedMp4() }
     }
 
-    LaunchedEffect(state.selectedFont) {
-        state.selectedFont?.let { stateHolder.parseSelectedFont() }
+    LaunchedEffect(state.fontLoadKey) {
+        state.fontLoadKey?.let { stateHolder.parseSelectedFont() }
     }
 
     LaunchedEffect(state.selectedSrt) {

@@ -113,6 +113,8 @@ data class AppUiState(
     val osdError: String? = null,
 
     val selectedFont: Path? = null,
+    /** Bumped when the same [selectedFont] must be read again, e.g. the PNG was picked a second time. */
+    val fontLoadSerial: Int = 0,
     val font: Font? = null,
     val fontError: String? = null,
     val videoInfo: VideoInfo? = null,
@@ -154,7 +156,10 @@ data class AppUiState(
     val autoFont: FontPick? = null,
     val fontLibraryNote: String? = null,
     val lastFolder: Path? = null,
-)
+) {
+    /** What the UI keys the font parse on: it changes every time [font] is cleared for [selectedFont] to be read. */
+    val fontLoadKey: Pair<Path, Int>? get() = selectedFont?.let { it to fontLoadSerial }
+}
 
 class AppStateHolder(
     private val osdParser: OsdParser = OsdParser(),
@@ -469,7 +474,7 @@ class AppStateHolder(
         }
         val detail = throwable.message?.takeIf { it.isNotBlank() } ?: throwable.javaClass.simpleName
         val settings = currentSettings()
-        state = AppUiState(uiError = uiText(Res.string.status_ui_error, detail))
+        state = AppUiState(uiError = uiText(Res.string.status_ui_error, detail), fontLoadSerial = state.fontLoadSerial + 1)
         applySettings(settings)
     }
 
@@ -488,7 +493,14 @@ class AppStateHolder(
     fun onFontFilePickerClosed(path: Path?) {
         if (path == null) return
 
-        state = state.copy(fontChoice = FontChoice.File(path), selectedFont = path, font = null, fontError = null, uiError = null)
+        state = state.copy(
+            fontChoice = FontChoice.File(path),
+            selectedFont = path,
+            fontLoadSerial = state.fontLoadSerial + 1,
+            font = null,
+            fontError = null,
+            uiError = null,
+        )
     }
 
     suspend fun parseSelectedFont() {
@@ -500,11 +512,14 @@ class AppStateHolder(
         state = state.copy(font = null, fontError = null)
         try {
             val font = withContext(Dispatchers.IO) { fontParser.parse(path) }
+            if (state.selectedFont != path) return
             state = state.copy(font = font, fontError = null)
+            rerenderCurrentFrame()
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
             logger.error(exception) { "Failed to read OSD font $path" }
+            if (state.selectedFont != path) return
             state = state.copy(font = null, fontError = exception.message ?: uiText(Res.string.error_font_unreadable))
         }
     }
@@ -522,6 +537,7 @@ class AppStateHolder(
             }
             state = state.copy(videoInfo = videoInfo, videoError = null)
             refreshFontSelection()
+            rerenderCurrentFrame()
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
@@ -555,6 +571,7 @@ class AppStateHolder(
             val parsedOsd = withContext(Dispatchers.IO) { osdParser.parse(state.selectedOsd!!) }
             state = state.copy(osd = parsedOsd)
             refreshFontSelection()
+            rerenderCurrentFrame()
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
