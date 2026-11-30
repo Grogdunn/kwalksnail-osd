@@ -98,6 +98,33 @@ class VideoBurnTest {
     }
 
     @Test
+    fun outputResolutionScalesTheVideoAndAutoBitrateFollowsTheSource() {
+        val ffmpeg = FfmpegLocator().locateFor(VideoCodec.H264)
+        val directory = createTempDirectory("burn-resolution")
+        val input = directory.resolve("clip.mp4")
+        renderTestSrc(ffmpeg, input, width = 1280, height = 720, fps = 10, seconds = 1, withAudio = false)
+        val videoInfo = VideoParser().use { it.getVideoInfo(input) }
+        val output = directory.resolve("clip_1080.mp4")
+        val settings = BurnSettings(
+            codec = VideoCodec.H264,
+            bitrateMbps = 1,
+            encoder = BurnEncoderPreference.Software,
+            offsetX = 0,
+            offsetY = 0,
+            adjustPlaybackSpeed = false,
+            outputResolution = OutputResolution.P1080,
+            bitrateAuto = true,
+        )
+
+        VideoBurner(ffmpeg).burn(input, output, videoInfo, OsdParser().parse(writeOsd(directory.resolve("clip.osd"))), magentaFont(), settings)
+
+        VideoParser().use { parser ->
+            val burned = parser.getVideoInfo(output)
+            assertEquals(1920 to 1080, burned.width to burned.height)
+        }
+    }
+
+    @Test
     fun burnKeepsDurationAudioAndDrawsTheOsdAtTheOffset() {
         val ffmpeg = FfmpegLocator().locateFor(VideoCodec.H264)
         val directory = createTempDirectory("burn-h264")

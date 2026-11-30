@@ -66,6 +66,34 @@ class VideoBurner(
         copyAudio: Boolean? = null,
         scaleTo: VideoSize? = null,
     ): BurnResult {
+        val requestedSize = scaleTo ?: settings.outputResolution.targetSize(videoInfo.width, videoInfo.height)
+        return burnScaled(
+            input, output, videoInfo, osd, font, effectiveBitrate(settings, videoInfo, requestedSize),
+            onProgress, isCancelled, srt, srtOptions, onPreviewFrame, copyAudio, requestedSize,
+        )
+    }
+
+    private fun effectiveBitrate(settings: BurnSettings, videoInfo: VideoInfo, scaleTo: VideoSize?): BurnSettings {
+        if (!settings.bitrateAuto) return settings
+        val source = VideoSize(videoInfo.width, videoInfo.height)
+        return settings.copy(bitrateMbps = autoBitrateMbps(videoInfo.bitrateBitsPerSecond, source, scaleTo ?: source))
+    }
+
+    private fun burnScaled(
+        input: Path,
+        output: Path,
+        videoInfo: VideoInfo,
+        osd: Osd,
+        font: Font,
+        settings: BurnSettings,
+        onProgress: (BurnProgress) -> Unit,
+        isCancelled: () -> Boolean,
+        srt: SrtFile?,
+        srtOptions: SrtOptions,
+        onPreviewFrame: ((BufferedImage) -> Unit)?,
+        copyAudio: Boolean?,
+        scaleTo: VideoSize?,
+    ): BurnResult {
         val effective = if (
             scaleTo != null && (scaleTo.width != videoInfo.width || scaleTo.height != videoInfo.height)
         ) {
