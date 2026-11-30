@@ -26,7 +26,6 @@ import dev.grogdunn.kwalksnailosd.video.VideoInfo
 import dev.grogdunn.kwalksnailosd.video.VideoSize
 import dev.grogdunn.kwalksnailosd.video.forBundledFfmpeg
 import kotlinx.coroutines.CancellationException
-import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.nio.file.Files
 import java.nio.file.Path
@@ -65,7 +64,6 @@ class MultiClipBurner(
         val workDir = createWorkDir(output)
         try {
             val started = System.nanoTime()
-            val preview = ThrottledPreview(onPreviewFrame)
             val burned = ArrayList<BurnResult>(clips.size)
             val videos = ArrayList<Path>(clips.size)
             clips.forEachIndexed { index, clip ->
@@ -85,7 +83,7 @@ class MultiClipBurner(
                     isCancelled = isCancelled,
                     srt = clip.srt,
                     srtOptions = srtOptions,
-                    onPreviewFrame = preview::offer,
+                    onPreviewFrame = onPreviewFrame,
                     copyAudio = false,
                     scaleTo = targetSize,
                 )
@@ -335,23 +333,8 @@ class MultiClipBurner(
         return uiText(Res.string.burn_multiclip_progress, clipNumber, clipCount, percent, eta)
     }
 
-    private class ThrottledPreview(
-        private val callback: (BufferedImage) -> Unit,
-    ) {
-        private var lastSentNanos = Long.MIN_VALUE
-
-        fun offer(image: BufferedImage) {
-            val now = System.nanoTime()
-            if (lastSentNanos != Long.MIN_VALUE && now - lastSentNanos < PREVIEW_INTERVAL_NANOS) return
-            lastSentNanos = now
-            callback(downscale(image))
-        }
-    }
-
     private companion object {
         const val FPS_TOLERANCE = 0.05
-        const val PREVIEW_MAX_EDGE = 480
-        const val PREVIEW_INTERVAL_NANOS = 500_000_000L
 
         fun overallFraction(index: Int, count: Int, clipFraction: Float): Float {
             if (count <= 0) return 0f
@@ -379,26 +362,6 @@ class MultiClipBurner(
             } else {
                 String.format(Locale.US, "%02d:%02d", minutes, secs)
             }
-        }
-
-        fun downscale(image: BufferedImage): BufferedImage {
-            val longest = maxOf(image.width, image.height)
-            if (longest <= PREVIEW_MAX_EDGE) return image
-            val scale = PREVIEW_MAX_EDGE.toDouble() / longest
-            val width = (image.width * scale).roundToInt().coerceAtLeast(1)
-            val height = (image.height * scale).roundToInt().coerceAtLeast(1)
-            val scaled = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
-            val graphics = scaled.createGraphics()
-            try {
-                graphics.setRenderingHint(
-                    RenderingHints.KEY_INTERPOLATION,
-                    RenderingHints.VALUE_INTERPOLATION_BILINEAR,
-                )
-                graphics.drawImage(image, 0, 0, width, height, null)
-            } finally {
-                graphics.dispose()
-            }
-            return scaled
         }
 
         fun createWorkDir(output: Path): Path {

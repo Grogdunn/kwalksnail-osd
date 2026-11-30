@@ -174,6 +174,7 @@ class VideoBurner(
         val encoderErrors = collectStderr(encoderProcess)
         var framesWritten = 0
         try {
+            val preview = onPreviewFrame?.let { PreviewSampler(it) }
             val raw = ByteArray(frameBytes)
             val encoderOutput = BufferedOutputStream(encoderProcess.outputStream, frameBytes.coerceAtMost(1 shl 20))
             decoder.inputStream.use { decoderOutput ->
@@ -186,11 +187,11 @@ class VideoBurner(
                         val videoTimeMillis = framesWritten / videoInfo.frameRate * 1000.0
                         val osdFrame = osdFrameAt(osd.frames, videoTimeMillis, speedFactor)
                             ?: throw VideoBurnException(uiText(Res.string.burn_no_osd_frames))
-                        val preview = drawOsd(
+                        val drawn = drawOsd(
                             raw, width, height, osdFrame, font, settings.offsetX, settings.offsetY,
                             srt, srtOptions, videoTimeMillis,
                         )
-                        if (onPreviewFrame != null) onPreviewFrame(preview)
+                        preview?.offer(framesWritten, drawn)
                         encoded.write(raw)
                         framesWritten += 1
                         if (framesWritten == 1 || framesWritten == expectedFrames || framesWritten % 5 == 0) {

@@ -890,6 +890,7 @@ class AppStateHolder(
                         isCancelled = { !burnScope.isActive },
                         srt = srt,
                         srtOptions = srtOptions,
+                        onPreviewFrame = { frame -> publishPreview(generation, frame) },
                     )
                 }
                 SwingUtilities.invokeLater {

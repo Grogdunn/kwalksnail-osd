@@ -98,6 +98,29 @@ class VideoBurnTest {
     }
 
     @Test
+    fun previewFollowsTheBurnEveryHundredFrames() {
+        val ffmpeg = FfmpegLocator().locateFor(VideoCodec.H264)
+        val directory = createTempDirectory("burn-preview")
+        val input = directory.resolve("clip.mp4")
+        renderTestSrc(ffmpeg, input, width = 160, height = 90, fps = 25, seconds = 10, withAudio = false)
+        val videoInfo = VideoParser().use { it.getVideoInfo(input) }
+        val previews = mutableListOf<BufferedImage>()
+        val settings = BurnSettings(VideoCodec.H264, 2, BurnEncoderPreference.Software, 0, 0, adjustPlaybackSpeed = false)
+
+        val result = VideoBurner(ffmpeg).burn(
+            input, directory.resolve("out.mp4"), videoInfo,
+            OsdParser().parse(writeOsd(directory.resolve("clip.osd"))), magentaFont(), settings,
+            onPreviewFrame = { previews += it },
+        )
+
+        assertEquals((result.framesWritten + 99) / 100, previews.size, "frames ${result.framesWritten}")
+        assertTrue(previews.size >= 3)
+        val first = previews.first().getRGB(0, 0, 160, 90, null, 0, 160)
+        val last = previews.last().getRGB(0, 0, 160, 90, null, 0, 160)
+        assertFalse(first.contentEquals(last), "the preview must advance with the burn")
+    }
+
+    @Test
     fun outputResolutionScalesTheVideoAndAutoBitrateFollowsTheSource() {
         val ffmpeg = FfmpegLocator().locateFor(VideoCodec.H264)
         val directory = createTempDirectory("burn-resolution")
