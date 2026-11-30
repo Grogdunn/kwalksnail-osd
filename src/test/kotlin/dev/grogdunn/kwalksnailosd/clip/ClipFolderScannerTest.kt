@@ -1,6 +1,9 @@
 package dev.grogdunn.kwalksnailosd.clip
 
+import dev.grogdunn.kwalksnailosd.displayName
 import dev.grogdunn.kwalksnailosd.video.VideoInfo
+import java.nio.file.FileSystems
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
 import kotlin.io.path.createTempDirectory
@@ -114,6 +117,32 @@ class ClipFolderScannerTest {
             assertEquals("unreadable", entry.info.probeError)
         } finally {
             directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun scanAndScanFilesAcceptARootLikeParentWithoutAFileName() {
+        val zip = createTempDirectory("root-like").resolve("sd-card.zip")
+        try {
+            FileSystems.newFileSystem(zip, mapOf("create" to "true")).use { fs ->
+                val root = fs.getPath("/")
+                assertNull(root.fileName)
+                val video = fs.getPath("/Avatar0001.mp4")
+                Files.writeString(video, "x")
+                Files.writeString(fs.getPath("/Avatar0001.osd"), "x")
+
+                val scanned = scanner.scan(root) { info() }
+                assertEquals(root, scanned.folder)
+                assertEquals(root.toString(), scanned.folder.displayName())
+                assertEquals("Avatar0001", scanned.entries.single().info.files.baseName)
+
+                val fromFiles = scanner.scanFiles(listOf(video)) { info() }
+                assertNull(fromFiles.folder.fileName)
+                assertEquals(fromFiles.folder.toString(), fromFiles.folder.displayName())
+                assertEquals(video, fromFiles.entries.single().info.files.video)
+            }
+        } finally {
+            zip.parent.toFile().deleteRecursively()
         }
     }
 
