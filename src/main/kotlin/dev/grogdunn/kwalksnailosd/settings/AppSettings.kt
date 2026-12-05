@@ -21,6 +21,7 @@ data class LibraryFont(
     val name: String,
     val fcFirmware: FcFirmware?,
     val variants: Map<CharacterSize, Path>,
+    val bundled: Boolean = false,
 )
 
 data class AppSettings(
@@ -54,8 +55,9 @@ internal fun AppSettings.toProperties(): Properties = Properties().apply {
     setProperty("osdOffsetX", osdOffsetX.toString())
     setProperty("osdOffsetY", osdOffsetY.toString())
     setProperty("adaptResolution", adaptResolution.toString())
-    setProperty("fontLibrary.count", fontLibrary.size.toString())
-    fontLibrary.forEachIndexed { index, font ->
+    val persistedFonts = fontLibrary.filterNot { it.bundled }
+    setProperty("fontLibrary.count", persistedFonts.size.toString())
+    persistedFonts.forEachIndexed { index, font ->
         val prefix = "fontLibrary.$index."
         setProperty(prefix + "id", font.id)
         setProperty(prefix + "name", font.name)

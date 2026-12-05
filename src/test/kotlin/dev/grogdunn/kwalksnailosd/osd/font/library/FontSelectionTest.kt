@@ -30,6 +30,24 @@ class FontSelectionTest {
     }
 
     @Test
+    fun bundledFontsFillGapsTheUserLibraryDoesNotCover() {
+        val europa = font("sneaky-fpv-bfx1-europa", "Europa (SNEAKY_FPV)", FcFirmware.BETAFLIGHT, CharacterSize.SMALL, CharacterSize.LARGE)
+        val nexus = font("sneaky-fpv-bfx1-nexus", "Nexus (SNEAKY_FPV)", FcFirmware.BETAFLIGHT, CharacterSize.SMALL, CharacterSize.LARGE)
+        val inavPack = font("sneaky-fpv-inav9-europa", "Europa (SNEAKY_FPV)", FcFirmware.INAV, CharacterSize.SMALL, CharacterSize.LARGE)
+        val bundled = listOf(nexus, inavPack, europa)
+
+        assertEquals(
+            FontPick(europa, CharacterSize.SMALL, path("sneaky-fpv-bfx1-europa", CharacterSize.SMALL)),
+            autoSelectFont(emptyList(), FcFirmware.BETAFLIGHT, 720, bundled),
+        )
+        assertEquals(betaflight, autoSelectFont(listOf(betaflight), FcFirmware.BETAFLIGHT, 720, bundled)?.font)
+        assertEquals(inavPack, autoSelectFont(emptyList(), FcFirmware.INAV, 1080, bundled)?.font)
+        assertEquals(europa, autoSelectFont(emptyList(), FcFirmware.KISS, 720, bundled)?.font)
+        assertEquals(europa, autoSelectFont(listOf(generic), FcFirmware.BETAFLIGHT, 720, bundled)?.font)
+        assertEquals(inav, autoSelectFont(listOf(inav), FcFirmware.KISS, 1080, bundled)?.font)
+    }
+
+    @Test
     fun closestVariantPrefersTheLargerTileOnATie() {
         val pick = pickVariant(font("x", "X", null, CharacterSize.SMALL, CharacterSize.XLARGE), CharacterSize.LARGE)
         assertEquals(CharacterSize.XLARGE, pick?.size)

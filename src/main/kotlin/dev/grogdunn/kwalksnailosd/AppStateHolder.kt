@@ -153,6 +153,7 @@ data class AppUiState(
     val advancedMode: Boolean = false,
     val fontChoice: FontChoice = FontChoice.Auto,
     val fontLibrary: List<LibraryFont> = emptyList(),
+    val bundledFonts: List<LibraryFont> = emptyList(),
     val autoFont: FontPick? = null,
     val fontLibraryNote: String? = null,
     val lastFolder: Path? = null,
@@ -175,6 +176,7 @@ class AppStateHolder(
     },
     private val settingsStore: SettingsStore? = null,
     private val fontPackImporter: FontPackImporter = FontPackImporter(fontParser),
+    private val bundledFonts: () -> List<LibraryFont> = { emptyList() },
 ) : AutoCloseable {
     private val logger = KotlinLogging.logger {}
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -183,11 +185,14 @@ class AppStateHolder(
     private var burnGeneration = 0
     private var encoderProbeGeneration = 0
     private val videoBurners = mutableMapOf<VideoCodec, VideoBurner>()
+    private val loadedBundledFonts: List<LibraryFont>
 
     var state by mutableStateOf(AppUiState())
         private set
 
     init {
+        loadedBundledFonts = bundledFonts()
+        state = state.copy(bundledFonts = loadedBundledFonts)
         settingsStore?.let { applySettings(it.load()) }
     }
 
@@ -201,7 +206,8 @@ class AppStateHolder(
             outputResolution = settings.outputResolution,
             advancedMode = settings.advancedMode,
             fontChoice = settings.fontChoice,
-            fontLibrary = settings.fontLibrary.filter { font -> font.variants.values.all { exists(it) } },
+            fontLibrary = settings.fontLibrary.filter { font -> !font.bundled && font.variants.values.all { exists(it) } },
+            bundledFonts = loadedBundledFonts,
             lastFolder = settings.lastFolder,
             adjustOsdPlaybackSpeed = settings.adjustOsdPlaybackSpeed,
             osdOffsetX = settings.osdOffsetX,
@@ -283,7 +289,7 @@ class AppStateHolder(
         if (source == null || state.isBurning) return
         val directory = settingsStore?.fontsDirectory ?: Files.createTempDirectory("kwalksnail-fonts")
         try {
-            val imported = fontPackImporter.import(source, directory, state.fontLibrary)
+            val imported = fontPackImporter.import(source, directory, state.fontLibrary + state.bundledFonts)
             state = state.copy(
                 fontLibrary = (state.fontLibrary + imported).sortedBy { it.name.lowercase() },
                 fontChoice = if (imported.size == 1) FontChoice.Library(imported.single().id) else state.fontChoice,
@@ -300,7 +306,7 @@ class AppStateHolder(
     }
 
     fun removeLibraryFont(id: String) {
-        if (state.isBurning) return
+        if (state.isBurning || state.bundledFonts.any { it.id == id }) return
         val font = state.fontLibrary.find { it.id == id } ?: return
         settingsStore?.fontsDirectory?.let { root ->
             val folder = root.resolve(font.id).normalize()
@@ -317,11 +323,13 @@ class AppStateHolder(
     /** Points [AppUiState.selectedFont] at the PNG the current choice resolves to for this OSD and output height. */
     internal fun refreshFontSelection() {
         val outputHeight = outputSize()?.height
-        val auto = autoSelectFont(state.fontLibrary, referenceFcFirmware(), outputHeight)
+        val auto = autoSelectFont(state.fontLibrary, referenceFcFirmware(), outputHeight, state.bundledFonts)
         val target = when (val choice = state.fontChoice) {
-            FontChoice.Auto -> auto?.path ?: state.selectedFont.takeIf { path -> state.fontLibrary.none { path in it.variants.values } }
+            FontChoice.Auto -> auto?.path ?: state.selectedFont.takeIf { path ->
+                state.fontLibrary.none { path in it.variants.values } && state.bundledFonts.none { path in it.variants.values }
+            }
             is FontChoice.File -> choice.path
-            is FontChoice.Library -> state.fontLibrary.find { it.id == choice.id }
+            is FontChoice.Library -> libraryFont(choice.id)
                 ?.let { pickVariant(it, characterSizeFor(outputHeight)) }?.path
                 ?: auto?.path
         }
@@ -481,6 +489,9 @@ class AppStateHolder(
     fun dismissUiError() {
         if (state.uiError != null) state = state.copy(uiError = null)
     }
+
+    private fun libraryFont(id: String): LibraryFont? =
+        state.fontLibrary.find { it.id == id } ?: state.bundledFonts.find { it.id == id }
 
     private fun exists(path: Path): Boolean =
         try {
