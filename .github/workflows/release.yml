@@ -95,7 +95,7 @@ jobs:
           else
             py=python
           fi
-          "$py" - "${{ matrix.archive }}.zip" "${{ matrix.launcher }}" "${{ matrix.native }}" << 'PY'
+          "$py" - "${{ matrix.archive }}.zip" "${{ matrix.launcher }}" "${{ matrix.native }}" SNEAKY_FPV_FONTS_LICENCE.txt << 'PY'
           import sys
           import zipfile
           path, *required = sys.argv[1:]

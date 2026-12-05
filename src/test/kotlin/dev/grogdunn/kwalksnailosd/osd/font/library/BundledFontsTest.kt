@@ -75,6 +75,20 @@ class BundledFontsTest {
     }
 
     @Test
+    fun distributionCopiesMatchTheShippedLicenceAndReadme() {
+        val source = fontSources()
+        val packaged = projectRoot().resolve("packaging/resources/common")
+        assertTrue(
+            Files.readAllBytes(packaged.resolve("SNEAKY_FPV_FONTS_LICENCE.txt"))
+                .contentEquals(Files.readAllBytes(source.resolve("LICENCE.txt"))),
+        )
+        assertTrue(
+            Files.readAllBytes(packaged.resolve("SNEAKY_FPV_FONTS_README.txt"))
+                .contentEquals(Files.readAllBytes(source.resolve("README.txt"))),
+        )
+    }
+
+    @Test
     fun loadDoesNotCrashWhenTheDirectoryCannotBeCreated() {
         val directory = createTempDirectory("bundled-blocker")
         try {
@@ -92,12 +106,12 @@ class BundledFontsTest {
     private fun resourceBytes(name: String): ByteArray =
         requireNotNull(javaClass.classLoader.getResourceAsStream("${BundledFonts.RESOURCE_ROOT}/$name")).use { it.readBytes() }
 
-    private fun fontSources(): Path {
+    private fun fontSources(): Path = projectRoot().resolve("src/main/resources/${BundledFonts.RESOURCE_ROOT}")
+
+    private fun projectRoot(): Path {
         var dir = Path.of("").toAbsolutePath()
         while (true) {
-            if (Files.isRegularFile(dir.resolve("settings.gradle.kts"))) {
-                return dir.resolve("src/main/resources/${BundledFonts.RESOURCE_ROOT}")
-            }
+            if (Files.isRegularFile(dir.resolve("settings.gradle.kts"))) return dir
             dir = dir.parent ?: error("Cannot find bundled font sources")
         }
     }
