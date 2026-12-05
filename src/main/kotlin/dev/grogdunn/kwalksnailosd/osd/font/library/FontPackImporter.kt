@@ -71,20 +71,7 @@ class FontPackImporter(private val fontParser: FontParser = FontParser()) {
         return (fromIni + loose).sortedBy { it.name.lowercase() }
     }
 
-    private fun sizeOf(png: Path): CharacterSize? =
-        try {
-            ImageIO.createImageInputStream(png.toFile()).use { input ->
-                val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: return null
-                try {
-                    reader.input = input
-                    fontParser.detectDimensions(reader.getWidth(0), reader.getHeight(0)).size
-                } finally {
-                    reader.dispose()
-                }
-            }
-        } catch (_: Exception) {
-            null
-        }
+    private fun sizeOf(png: Path): CharacterSize? = pngCharacterSize(png, fontParser)
 
     private fun <T> withExtractedZip(zip: Path, block: (Path) -> T): T {
         val temporary = Files.createTempDirectory("font-pack")
@@ -189,7 +176,22 @@ internal fun detectFcFirmware(names: List<String>, folder: Path?): FcFirmware? {
 
 private val BETAFLIGHT_SHORT = Regex("^BF(X?\\d.*)?$")
 
-private fun slug(name: String): String =
+internal fun pngCharacterSize(png: Path, fontParser: FontParser): CharacterSize? =
+    try {
+        ImageIO.createImageInputStream(png.toFile()).use { input ->
+            val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: return null
+            try {
+                reader.input = input
+                fontParser.detectDimensions(reader.getWidth(0), reader.getHeight(0)).size
+            } finally {
+                reader.dispose()
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+internal fun slug(name: String): String =
     name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(40).ifEmpty { "font" }
 
 private fun uniqueId(base: String, used: Set<String>): String {
