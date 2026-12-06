@@ -30,7 +30,7 @@ This project is independent of Walksnail and Caddx.
 
 The downloadable builds include a Java runtime and the FFmpeg libraries used to read the video and to write H.264. You do not install Java. H.265 export needs an `ffmpeg` on your PATH that includes `libx265`. The bundled libraries do not include that encoder.
 
-Bring your own PNG OSD font. Use the font atlas from the aircraft, the same kind of PNG that Betaflight, INAV, and similar tools export. This app does not ship one. See [Fonts](#fonts).
+OSD fonts are PNG atlases, the same kind that Betaflight, INAV, and similar tools export. Built-in SNEAKY_FPV fonts are included, and you can still bring your own. See [Fonts](#fonts).
 
 English is the fallback when the language is not one of those six. The Simplified Chinese text has not been reviewed by a native speaker yet. Chinese needs a CJK system font: Windows and macOS have one; on Linux install for example `fonts-noto-cjk`.
 
@@ -38,9 +38,13 @@ The window works in three steps: **1 · Source files**, **2 · OSD font**, **3 �
 
 ## Fonts
 
-**Import ZIP…** and **Import folder…** add a font pack to the library. A goggles SD card `/userfont` folder is read through its `font_update.ini`, which names each font and its 720p and 1080p PNGs. Other PNGs are grouped by name, with size suffixes such as `_24`, `_36`, `_hd`, or `_1080p` removed, and their tile size is read from the image. Files that are not OSD font atlases are skipped. The PNGs are copied into the app settings folder, under `fonts/`, so the pack can be deleted afterwards. **Remove** deletes a font from the library.
+Built-in OSD fonts by SNEAKY_FPV are included: the current official Walksnail catalog for Betaflight, INAV 5–9, ArduPilot, ArduPilot Custom, and Quicksilver, including Night, Conthrax, Hemi and the other families. The font menu shows a small preview drawn with that font's own glyphs. Custom fonts are still supported.
 
-**Automatic** picks a font tagged for the flight controller in the `.osd` (BTFL, INAV, ARDU, KISS, ULTR). The tag comes from the font name, the PNG names, or the folder names. Without a match it falls back to an untagged font, then to any font. The variant is the tile size closest to the output height: 720p uses 24×36 tiles, 1080p 36×54, 1440p 48×72, 4K 72×108. Pick another library font, or **Load PNG…** a single file, to override it. A small preview of the font is drawn under the menu.
+**Import ZIP…** and **Import folder…** add a font pack to the library. A goggles SD card `/userfont` folder is read through its `font_update.ini`, which names each font and its 720p and 1080p PNGs. Other PNGs are grouped by name, with size suffixes such as `_24`, `_36`, `_hd`, or `_1080p` removed, and their tile size is read from the image. Files that are not OSD font atlases are skipped. The PNGs are copied into the app settings folder, under `fonts/`, so the pack can be deleted afterwards. **Remove** deletes a font you imported. Built-in fonts stay.
+
+**Automatic** picks a font tagged for the flight controller in the `.osd` (BTFL, INAV, ARDU, KISS, ULTR). The tag comes from the font name, the PNG names, or the folder names. Without a match it falls back to an untagged font, then to any font, including the built-in SNEAKY_FPV packs. The variant is the tile size closest to the output height: 720p uses 24×36 tiles, 1080p 36×54, 1440p 48×72, 4K 72×108. Pick another library font, or **Load PNG…** a single file, to override it. A preview of the selected font is drawn under the menu, and each menu row has its own preview.
+
+The SNEAKY_FPV fonts are free for personal use and included with permission. They are not covered by the GPL of this program. Credit: [SNEAKY_FPV](https://sites.google.com/view/sneaky-fpv). [Support SNEAKY_FPV](https://www.buymeacoffee.com/SNEAKYFPV). The font licence is in the app (**Font licence** on the font card) and ships with every download as `SNEAKY_FPV_FONTS_LICENCE.txt`, next to `SNEAKY_FPV_FONTS_README.txt`.
 
 ## Burn
 

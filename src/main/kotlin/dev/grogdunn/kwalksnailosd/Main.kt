@@ -78,6 +78,7 @@ import androidx.compose.ui.window.rememberWindowState
 import dev.grogdunn.kwalksnailosd.generated.resources.*
 import dev.grogdunn.kwalksnailosd.generated.resources.*
 import dev.grogdunn.kwalksnailosd.osd.osdPlaybackSpeedFactor
+import dev.grogdunn.kwalksnailosd.osd.font.library.BundledFonts
 import dev.grogdunn.kwalksnailosd.settings.SettingsStore
 import dev.grogdunn.kwalksnailosd.video.OutputResolution
 import androidx.compose.runtime.snapshotFlow
@@ -123,7 +124,12 @@ fun main() {
     useNativeLookAndFeel()
     val settingsStore = SettingsStore()
     application {
-        val stateHolder = remember { AppStateHolder(settingsStore = settingsStore) }
+        val stateHolder = remember {
+            AppStateHolder(
+                settingsStore = settingsStore,
+                bundledFonts = { BundledFonts.load(settingsStore.directory.resolve("bundled-fonts")) },
+            )
+        }
         val language = stateHolder.state.language
         remember(language) { applyLanguage(language) }
 

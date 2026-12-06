@@ -62,6 +62,29 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun bundledFontsAreNotWrittenAndALibraryChoiceRoundTrips() {
+        val store = SettingsStore(directory)
+        val bundled = LibraryFont(
+            id = "sneaky-fpv-bfx1-europa",
+            name = "Europa (SNEAKY_FPV)",
+            fcFirmware = FcFirmware.BETAFLIGHT,
+            variants = mapOf(CharacterSize.SMALL to directory.resolve("europa.png")),
+            bundled = true,
+        )
+        val user = LibraryFont("mine", "Mine", FcFirmware.INAV, mapOf(CharacterSize.LARGE to directory.resolve("mine.png")))
+        val settings = AppSettings(
+            fontChoice = FontChoice.Library("sneaky-fpv-bfx1-europa"),
+            fontLibrary = listOf(bundled, user),
+        )
+
+        store.save(settings)
+
+        val loaded = store.load()
+        assertEquals(FontChoice.Library("sneaky-fpv-bfx1-europa"), loaded.fontChoice)
+        assertEquals(listOf(user), loaded.fontLibrary)
+    }
+
+    @Test
     fun manualFontAndAutomaticEncoderRoundTrip() {
         val store = SettingsStore(directory)
         val settings = AppSettings(

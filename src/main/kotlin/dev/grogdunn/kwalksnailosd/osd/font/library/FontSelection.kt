@@ -15,15 +15,34 @@ fun characterSizeFor(frameHeight: Int?): CharacterSize =
     CharacterSize.entries.firstOrNull { frameHeight != null && it.height * OSD_GRID_ROWS == frameHeight }
         ?: CharacterSize.LARGE
 
-/** The library font for this flight controller (falling back to untagged fonts, then any) at the best tile size. */
-fun autoSelectFont(library: List<LibraryFont>, fcFirmware: FcFirmware?, frameHeight: Int?): FontPick? {
-    val sorted = library.sortedBy { it.name.lowercase() }
+/** Font for this flight controller at the best tile size: user match, bundled match, then broader fallbacks. */
+fun autoSelectFont(
+    library: List<LibraryFont>,
+    fcFirmware: FcFirmware?,
+    frameHeight: Int?,
+    bundled: List<LibraryFont> = emptyList(),
+): FontPick? {
+    val user = library.sortedBy { it.name.lowercase() }
+    val packs = bundled.sortedWith(bundledAutoOrder)
     val known = fcFirmware?.takeIf { it != FcFirmware.UNKNOWN }
-    val candidates = sorted.filter { known != null && it.fcFirmware == known }
-        .ifEmpty { sorted.filter { it.fcFirmware == null } }
-        .ifEmpty { sorted }
+    val candidates = user.filter { known != null && it.fcFirmware == known }
+        .ifEmpty { packs.filter { known != null && it.fcFirmware == known } }
+        .ifEmpty { user.filter { it.fcFirmware == null } }
+        .ifEmpty { user }
+        .ifEmpty { packs.filter { it.fcFirmware == FcFirmware.BETAFLIGHT } }
+        .ifEmpty { packs }
     val wanted = characterSizeFor(frameHeight)
     return candidates.firstOrNull()?.let { pickVariant(it, wanted) }
+}
+
+/** Prefer a standard Europa pack, then the pack with more tile sizes, then the name. */
+private val bundledAutoOrder = compareBy<LibraryFont> { autoRank(it) }
+    .thenByDescending { it.variants.size }
+    .thenBy { it.name.lowercase() }
+
+private fun autoRank(font: LibraryFont): Int {
+    val name = font.name.lowercase()
+    return if (name.startsWith("europa (") && "night" !in name) 0 else 1
 }
 
 /** The variant of [font] closest to [wanted]; a larger tile wins a tie because scaling down looks better. */

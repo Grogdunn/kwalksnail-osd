@@ -80,6 +80,7 @@ compose.desktop {
         javaHome = packagedJdk.metadata.installationPath.asFile.absolutePath
         jvmArgs("--enable-native-access=ALL-UNNAMED")
         nativeDistributions {
+            appResourcesRootDir.set(project.layout.projectDirectory.dir("packaging/resources"))
             packageName = "kwalksnail-osd"
             packageVersion = appPackageVersion
             description = "Walksnail OSD preview"

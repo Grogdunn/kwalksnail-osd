@@ -71,8 +71,9 @@ What this repository does not take from Walksnail OSD Tool
 ----------------------------------------------------------
 
 No font files, application icons, or FFmpeg binaries from
-avsaase/walksnail-osd-tool are included here. An OSD font is a PNG
-file that the user supplies.
+avsaase/walksnail-osd-tool are included here. No font files come
+from that project. The OSD fonts that ship with this program are
+described under "SNEAKY_FPV OSD fonts" below.
 
 That project's resources/fonts directory contains Inter-Regular.ttf,
 AzeretMono-Regular.ttf, and SourceCodePro-Regular.ttf, used for its
@@ -81,6 +82,24 @@ in that OFL file names the Inter Project Authors (2020) and the SIL
 Open Font License 1.1. The same file does not name Azeret Mono or
 Source Code Pro. Those files were not copied into this repository,
 and this notice does not state a license for them.
+
+SNEAKY_FPV OSD fonts
+--------------------
+
+This program includes OSD font atlases by Shannon M Baker (SNEAKY_FPV).
+The catalog is the current official Walksnail set: Betaflight (BFx1,
+Unify/BFx4, stock and special variants), INAV 5 through 9, ArduPilot
+and ArduPilot Custom, and Quicksilver, including Night, Conthrax, Hemi
+and the other families. They live in src/main/resources/fonts/sneaky-fpv
+and are copied into the app at startup. Every distribution also ships
+SNEAKY_FPV_FONTS_LICENCE.txt and SNEAKY_FPV_FONTS_README.txt.
+
+Copyright Shannon M Baker (SNEAKY_FPV). Permission to include these
+fonts was given on 5 December 2026, on condition that kwalksnail-osd
+is not sold and that the font licence ships in every distribution.
+The fonts are not under the GPL. Anyone who sells or commercially
+redistributes the program must remove them or obtain their own
+permission.
 
 Other third-party material
 --------------------------

@@ -3,6 +3,11 @@ package dev.grogdunn.kwalksnailosd
 import dev.grogdunn.kwalksnailosd.clip.BatchBurner
 import dev.grogdunn.kwalksnailosd.clip.BatchJobState
 import dev.grogdunn.kwalksnailosd.clip.ClipList
+import dev.grogdunn.kwalksnailosd.osd.FcFirmware
+import dev.grogdunn.kwalksnailosd.osd.font.CharacterSize
+import dev.grogdunn.kwalksnailosd.settings.AppSettings
+import dev.grogdunn.kwalksnailosd.settings.FontChoice
+import dev.grogdunn.kwalksnailosd.settings.LibraryFont
 import dev.grogdunn.kwalksnailosd.video.BurnResult
 import dev.grogdunn.kwalksnailosd.video.OsdExportMode
 import dev.grogdunn.kwalksnailosd.video.OsdOffset
@@ -711,6 +716,46 @@ class AppStateHolderTest {
             val updated = requireNotNull(holder.state.clipList)
             assertEquals(11 to 22, seen.getValue(entryId(updated, "a")))
             assertEquals(3 to 4, seen.getValue(entryId(updated, "b")))
+        } finally {
+            holder.close()
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun bundledFontCanBeSelectedAndIsNotRemoved() {
+        val directory = createTempDirectory("bundled-ui")
+        val png = directory.resolve("europa.png").also { Files.writeString(it, "png") }
+        val font = LibraryFont(
+            id = "sneaky-fpv-bfx1-europa",
+            name = "Europa (SNEAKY_FPV)",
+            fcFirmware = FcFirmware.BETAFLIGHT,
+            variants = mapOf(CharacterSize.LARGE to png),
+            bundled = true,
+        )
+        val holder = AppStateHolder(bundledFonts = { listOf(font) })
+        try {
+            assertEquals(emptyList(), holder.state.fontLibrary)
+            assertEquals(listOf(font), holder.state.bundledFonts)
+
+            holder.selectFontChoice(FontChoice.Library(font.id))
+            assertEquals(png, holder.state.selectedFont)
+
+            holder.removeLibraryFont(font.id)
+            assertEquals(listOf(font), holder.state.bundledFonts)
+            assertEquals(FontChoice.Library(font.id), holder.state.fontChoice)
+            assertEquals(png, holder.state.selectedFont)
+            assertTrue(Files.exists(png))
+
+            holder.applySettings(AppSettings())
+            assertEquals(listOf(font), holder.state.bundledFonts)
+            assertEquals(png, holder.state.selectedFont)
+
+            holder.selectFontChoice(FontChoice.Library(font.id))
+            holder.onUiException(IllegalStateException("boom"))
+            assertEquals(listOf(font), holder.state.bundledFonts)
+            assertEquals(png, holder.state.selectedFont)
+            assertTrue(Files.exists(png))
         } finally {
             holder.close()
             directory.toFile().deleteRecursively()
