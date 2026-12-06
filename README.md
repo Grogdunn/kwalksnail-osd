@@ -38,7 +38,7 @@ The window works in three steps: **1 · Source files**, **2 · OSD font**, **3 �
 
 ## Fonts
 
-Built-in OSD fonts by SNEAKY_FPV are included: Betaflight, INAV 9, and ArduPilot, each in the Europa, Nexus, and Sphere families. The font menu shows a small preview drawn with that font's own glyphs. Custom fonts are still supported.
+Built-in OSD fonts by SNEAKY_FPV are included: the current official Walksnail catalog for Betaflight, INAV 5–9, ArduPilot, ArduPilot Custom, and Quicksilver, including Night, Conthrax, Hemi and the other families. The font menu shows a small preview drawn with that font's own glyphs. Custom fonts are still supported.
 
 **Import ZIP…** and **Import folder…** add a font pack to the library. A goggles SD card `/userfont` folder is read through its `font_update.ini`, which names each font and its 720p and 1080p PNGs. Other PNGs are grouped by name, with size suffixes such as `_24`, `_36`, `_hd`, or `_1080p` removed, and their tile size is read from the image. Files that are not OSD font atlases are skipped. The PNGs are copied into the app settings folder, under `fonts/`, so the pack can be deleted afterwards. **Remove** deletes a font you imported. Built-in fonts stay.
 

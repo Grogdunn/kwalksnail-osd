@@ -31,13 +31,14 @@ class FontSelectionTest {
 
     @Test
     fun bundledFontsFillGapsTheUserLibraryDoesNotCover() {
-        val europa = font("sneaky-fpv-bfx1-europa", "Europa (SNEAKY_FPV)", FcFirmware.BETAFLIGHT, CharacterSize.SMALL, CharacterSize.LARGE)
+        val europa = font("sneaky-fpv-btfl-europa", "Europa (Betaflight, SNEAKY_FPV)", FcFirmware.BETAFLIGHT, CharacterSize.SMALL, CharacterSize.LARGE)
+        val ascent = font("sneaky-fpv-btfl-ascent", "Ascent (Betaflight, SNEAKY_FPV)", FcFirmware.BETAFLIGHT, CharacterSize.SMALL, CharacterSize.LARGE)
         val nexus = font("sneaky-fpv-bfx1-nexus", "Nexus (SNEAKY_FPV)", FcFirmware.BETAFLIGHT, CharacterSize.SMALL, CharacterSize.LARGE)
-        val inavPack = font("sneaky-fpv-inav9-europa", "Europa (SNEAKY_FPV)", FcFirmware.INAV, CharacterSize.SMALL, CharacterSize.LARGE)
-        val bundled = listOf(nexus, inavPack, europa)
+        val inavPack = font("sneaky-fpv-inav9-europa", "Europa (INAV 9, SNEAKY_FPV)", FcFirmware.INAV, CharacterSize.SMALL, CharacterSize.LARGE)
+        val bundled = listOf(nexus, inavPack, ascent, europa)
 
         assertEquals(
-            FontPick(europa, CharacterSize.SMALL, path("sneaky-fpv-bfx1-europa", CharacterSize.SMALL)),
+            FontPick(europa, CharacterSize.SMALL, path("sneaky-fpv-btfl-europa", CharacterSize.SMALL)),
             autoSelectFont(emptyList(), FcFirmware.BETAFLIGHT, 720, bundled),
         )
         assertEquals(betaflight, autoSelectFont(listOf(betaflight), FcFirmware.BETAFLIGHT, 720, bundled)?.font)

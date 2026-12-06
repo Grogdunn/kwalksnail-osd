@@ -23,7 +23,7 @@ fun autoSelectFont(
     bundled: List<LibraryFont> = emptyList(),
 ): FontPick? {
     val user = library.sortedBy { it.name.lowercase() }
-    val packs = bundled.sortedBy { it.name.lowercase() }
+    val packs = bundled.sortedWith(bundledAutoOrder)
     val known = fcFirmware?.takeIf { it != FcFirmware.UNKNOWN }
     val candidates = user.filter { known != null && it.fcFirmware == known }
         .ifEmpty { packs.filter { known != null && it.fcFirmware == known } }
@@ -33,6 +33,16 @@ fun autoSelectFont(
         .ifEmpty { packs }
     val wanted = characterSizeFor(frameHeight)
     return candidates.firstOrNull()?.let { pickVariant(it, wanted) }
+}
+
+/** Prefer a standard Europa pack, then the pack with more tile sizes, then the name. */
+private val bundledAutoOrder = compareBy<LibraryFont> { autoRank(it) }
+    .thenByDescending { it.variants.size }
+    .thenBy { it.name.lowercase() }
+
+private fun autoRank(font: LibraryFont): Int {
+    val name = font.name.lowercase()
+    return if (name.startsWith("europa (") && "night" !in name) 0 else 1
 }
 
 /** The variant of [font] closest to [wanted]; a larger tile wins a tie because scaling down looks better. */

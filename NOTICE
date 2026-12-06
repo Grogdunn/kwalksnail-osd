@@ -87,11 +87,12 @@ SNEAKY_FPV OSD fonts
 --------------------
 
 This program includes OSD font atlases by Shannon M Baker (SNEAKY_FPV).
-The packs are Betaflight (BFx1), INAV 9, and ArduPilot, each in the
-Europa, Nexus, and Sphere families. They live in
-src/main/resources/fonts/sneaky-fpv and are copied into the app at
-startup. Every distribution also ships SNEAKY_FPV_FONTS_LICENCE.txt
-and SNEAKY_FPV_FONTS_README.txt.
+The catalog is the current official Walksnail set: Betaflight (BFx1,
+Unify/BFx4, stock and special variants), INAV 5 through 9, ArduPilot
+and ArduPilot Custom, and Quicksilver, including Night, Conthrax, Hemi
+and the other families. They live in src/main/resources/fonts/sneaky-fpv
+and are copied into the app at startup. Every distribution also ships
+SNEAKY_FPV_FONTS_LICENCE.txt and SNEAKY_FPV_FONTS_README.txt.
 
 Copyright Shannon M Baker (SNEAKY_FPV). Permission to include these
 fonts was given on 5 December 2026, on condition that kwalksnail-osd

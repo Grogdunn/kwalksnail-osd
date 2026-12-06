@@ -47,6 +47,7 @@ object BundledFonts {
                     null
                 }
             }
+            .sortedWith(compareBy<LibraryFont> { it.fcFirmware?.ordinal ?: 99 }.thenBy { it.name.lowercase() })
     }
 
     fun licenceText(): String {
@@ -100,13 +101,11 @@ object BundledFonts {
             pngCharacterSize(path, fontParser)?.let { size -> size to path }
         }.toMap()
         if (variants.isEmpty()) return null
-        val rest = folder.removePrefix("SNEAKY_FPV_WS_")
-        val token = rest.substringBefore('_')
-        val family = rest.substringAfter('_', "").ifEmpty { token }
+        val meta = bundledPackMeta(folder)
         return LibraryFont(
-            id = "sneaky-fpv-" + slug("$token-$family"),
-            name = "$family (SNEAKY_FPV)",
-            fcFirmware = detectFcFirmware(folder, null),
+            id = meta.id,
+            name = meta.name,
+            fcFirmware = meta.fcFirmware,
             variants = variants,
             bundled = true,
         )
