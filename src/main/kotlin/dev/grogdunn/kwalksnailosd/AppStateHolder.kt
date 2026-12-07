@@ -490,6 +490,10 @@ class AppStateHolder(
         if (state.uiError != null) state = state.copy(uiError = null)
     }
 
+    fun reportUiError(message: String) {
+        state = state.copy(uiError = message)
+    }
+
     private fun libraryFont(id: String): LibraryFont? =
         state.fontLibrary.find { it.id == id } ?: state.bundledFonts.find { it.id == id }
 

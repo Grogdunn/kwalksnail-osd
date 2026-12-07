@@ -266,4 +266,13 @@
         <item quantity="one">%1$d 条字幕，不含距离</item>
         <item quantity="other">%1$d 条字幕，不含距离</item>
     </plurals>
+    <string name="font_picker_title">选择 OSD 字体</string>
+    <string name="font_picker_search">搜索字体…</string>
+    <string name="font_picker_no_match">没有匹配的字体。</string>
+    <string name="font_filter_all">全部</string>
+    <string name="font_filter_custom">自定义</string>
+    <string name="menu_show_logs">显示日志</string>
+    <string name="menu_show_config">显示配置文件</string>
+    <string name="open_file_missing">未找到文件：%1$s</string>
+    <string name="open_file_failed">无法打开 %1$s</string>
 </resources>

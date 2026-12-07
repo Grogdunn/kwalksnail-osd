@@ -2,6 +2,9 @@ package dev.grogdunn.kwalksnailosd
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +20,7 @@ import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.Card
 import androidx.compose.material.DropdownMenu
 import androidx.compose.material.DropdownMenuItem
+import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.OutlinedButton
 import androidx.compose.material.Text
@@ -63,12 +67,19 @@ import dev.grogdunn.kwalksnailosd.generated.resources.font_licence_close
 import dev.grogdunn.kwalksnailosd.generated.resources.font_menu_bundled
 import dev.grogdunn.kwalksnailosd.generated.resources.font_menu_yours
 import dev.grogdunn.kwalksnailosd.generated.resources.font_support
+import dev.grogdunn.kwalksnailosd.generated.resources.font_filter_all
+import dev.grogdunn.kwalksnailosd.generated.resources.font_filter_custom
+import dev.grogdunn.kwalksnailosd.generated.resources.font_picker_no_match
+import dev.grogdunn.kwalksnailosd.generated.resources.font_picker_search
+import dev.grogdunn.kwalksnailosd.generated.resources.font_picker_title
 import dev.grogdunn.kwalksnailosd.generated.resources.step_font
 import dev.grogdunn.kwalksnailosd.osd.FcFirmware
 import dev.grogdunn.kwalksnailosd.osd.font.CharacterSize
 import dev.grogdunn.kwalksnailosd.osd.font.Font
 import dev.grogdunn.kwalksnailosd.osd.font.FontParser
 import dev.grogdunn.kwalksnailosd.osd.font.library.BundledFonts
+import dev.grogdunn.kwalksnailosd.osd.font.library.FontFirmwareFilter
+import dev.grogdunn.kwalksnailosd.osd.font.library.filterLibraryFonts
 import dev.grogdunn.kwalksnailosd.settings.FontChoice
 import dev.grogdunn.kwalksnailosd.settings.LibraryFont
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -105,53 +116,6 @@ internal fun FontLibraryCard(stateHolder: AppStateHolder) {
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    FontMenuEntry(
-                        label = choiceLabel(FontChoice.Auto, state.fontLibrary, state.bundledFonts, state.autoFont?.font),
-                        path = state.autoFont?.font?.let(::previewVariant),
-                        cache = previewCache,
-                        onClick = {
-                            menuOpen = false
-                            stateHolder.selectFontChoice(FontChoice.Auto)
-                        },
-                    )
-                    if (state.fontLibrary.isNotEmpty()) {
-                        MenuCaption(stringResource(Res.string.font_menu_yours))
-                        state.fontLibrary.forEach { font ->
-                            FontMenuEntry(
-                                label = libraryLabel(font),
-                                path = previewVariant(font),
-                                cache = previewCache,
-                                onClick = {
-                                    menuOpen = false
-                                    stateHolder.selectFontChoice(FontChoice.Library(font.id))
-                                },
-                            )
-                        }
-                    }
-                    if (state.bundledFonts.isNotEmpty()) {
-                        MenuCaption(stringResource(Res.string.font_menu_bundled))
-                        state.bundledFonts.forEach { font ->
-                            FontMenuEntry(
-                                label = libraryLabel(font),
-                                path = previewVariant(font),
-                                cache = previewCache,
-                                onClick = {
-                                    menuOpen = false
-                                    stateHolder.selectFontChoice(FontChoice.Library(font.id))
-                                },
-                            )
-                        }
-                    }
-                    (state.fontChoice as? FontChoice.File)?.let { file ->
-                        FontMenuEntry(
-                            label = stringResource(Res.string.font_choice_file, file.path.displayName()),
-                            path = file.path,
-                            cache = previewCache,
-                            onClick = { menuOpen = false },
-                        )
-                    }
                 }
             }
 
@@ -230,6 +194,124 @@ internal fun FontLibraryCard(stateHolder: AppStateHolder) {
     if (showLicence) {
         FontLicenceDialog(onClose = { showLicence = false })
     }
+    if (menuOpen) {
+        FontPickerDialog(
+            state = state,
+            cache = previewCache,
+            onPick = { choice ->
+                menuOpen = false
+                if (choice != null) stateHolder.selectFontChoice(choice)
+            },
+        )
+    }
+}
+
+@Composable
+private fun FontPickerDialog(state: AppUiState, cache: FontPreviewCache, onPick: (FontChoice?) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    var firmware by remember { mutableStateOf(FontFirmwareFilter.ALL) }
+    val screen = remember { java.awt.Toolkit.getDefaultToolkit().screenSize }
+    val dialogHeight = (screen.height * 0.6).toInt().coerceIn(360, 720)
+    val yours = filterLibraryFonts(state.fontLibrary, query, firmware)
+    val bundled = filterLibraryFonts(state.bundledFonts, query, firmware)
+    val autoVisible = query.isBlank() && firmware == FontFirmwareFilter.ALL
+    val autoLabel = choiceLabel(FontChoice.Auto, state.fontLibrary, state.bundledFonts, state.autoFont?.font)
+    val yoursCaption = stringResource(Res.string.font_menu_yours)
+    val bundledCaption = stringResource(Res.string.font_menu_bundled)
+    val fileChoice = state.fontChoice as? FontChoice.File
+    val fileLabel = fileChoice?.let { stringResource(Res.string.font_choice_file, it.path.displayName()) }
+    val fileVisible = fileChoice != null && fileLabel != null &&
+        firmware in setOf(FontFirmwareFilter.ALL, FontFirmwareFilter.CUSTOM) &&
+        (query.isBlank() || fileLabel.contains(query, ignoreCase = true) || fileChoice.path.toString().contains(query, ignoreCase = true))
+
+    DialogWindow(
+        onCloseRequest = { onPick(null) },
+        title = stringResource(Res.string.font_picker_title),
+        state = rememberDialogState(width = 560.dp, height = dialogHeight.dp),
+    ) {
+        Column(
+            Modifier.fillMaxSize().background(MaterialTheme.colors.background).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(Res.string.font_picker_search), fontSize = 13.sp) },
+                    modifier = Modifier.weight(1f),
+                )
+                FirmwareFilterMenu(firmware, onSelect = { firmware = it })
+            }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                if (autoVisible) {
+                    item(key = "auto") {
+                        FontMenuEntry(autoLabel, state.autoFont?.font?.let(::previewVariant), cache) { onPick(FontChoice.Auto) }
+                    }
+                }
+                if (yours.isNotEmpty()) {
+                    item(key = "caption-yours") { MenuCaption(yoursCaption) }
+                    items(yours, key = { "yours-" + it.id }) { font ->
+                        FontMenuEntry(libraryLabel(font), previewVariant(font), cache) { onPick(FontChoice.Library(font.id)) }
+                    }
+                }
+                if (bundled.isNotEmpty()) {
+                    item(key = "caption-bundled") { MenuCaption(bundledCaption) }
+                    items(bundled, key = { "bundled-" + it.id }) { font ->
+                        FontMenuEntry(libraryLabel(font), previewVariant(font), cache) { onPick(FontChoice.Library(font.id)) }
+                    }
+                }
+                if (fileVisible && fileChoice != null && fileLabel != null) {
+                    item(key = "file") { FontMenuEntry(fileLabel, fileChoice.path, cache) { onPick(null) } }
+                }
+                if (yours.isEmpty() && bundled.isEmpty() && !autoVisible && !fileVisible) {
+                    item(key = "empty") {
+                        Text(
+                            stringResource(Res.string.font_picker_no_match),
+                            style = MaterialTheme.typography.caption,
+                            color = Color.Gray,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun FirmwareFilterMenu(selected: FontFirmwareFilter, onSelect: (FontFirmwareFilter) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { open = true }) {
+            Text(firmwareFilterLabel(selected), fontSize = 12.sp, maxLines = 1)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            FontFirmwareFilter.entries.forEach { option ->
+                DropdownMenuItem(onClick = {
+                    onSelect(option)
+                    open = false
+                }) {
+                    Text(firmwareFilterLabel(option))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun firmwareFilterLabel(filter: FontFirmwareFilter): String = when (filter) {
+    FontFirmwareFilter.ALL -> stringResource(Res.string.font_filter_all)
+    FontFirmwareFilter.BETAFLIGHT -> "Betaflight"
+    FontFirmwareFilter.INAV -> "INAV"
+    FontFirmwareFilter.ARDUPILOT -> "ArduPilot"
+    FontFirmwareFilter.QUICKSILVER -> "Quicksilver"
+    FontFirmwareFilter.CUSTOM -> stringResource(Res.string.font_filter_custom)
 }
 
 @Composable
@@ -332,7 +414,10 @@ internal fun browseUrl(url: String) {
 
 @Composable
 private fun FontMenuEntry(label: String, path: Path?, cache: FontPreviewCache, onClick: () -> Unit) {
-    DropdownMenuItem(onClick = onClick) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 5.dp),
+    ) {
         MenuGlyphPreview(path, cache)
         Text(label, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
     }

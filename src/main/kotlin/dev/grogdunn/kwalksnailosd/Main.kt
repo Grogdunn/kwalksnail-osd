@@ -121,6 +121,7 @@ internal fun applyLanguage(tag: String?) {
 
 @OptIn(ExperimentalComposeUiApi::class, FlowPreview::class)
 fun main() {
+    LogLocation.install()
     useNativeLookAndFeel()
     val settingsStore = SettingsStore()
     application {
@@ -188,6 +189,16 @@ fun main() {
                                 desktopFileDialog(openFontTitle, allowedExtensions = listOf("png"), onCloseRequest = stateHolder::onFontFilePickerClosed)
                             })
                             Separator()
+                            Item(stringResource(Res.string.menu_show_logs), onClick = {
+                                openSupportFile(LogLocation.file(), stateHolder)
+                            })
+                            Item(stringResource(Res.string.menu_show_config), onClick = {
+                                if (!java.nio.file.Files.isRegularFile(settingsStore.file)) {
+                                    stateHolder.saveSettings()
+                                }
+                                openSupportFile(settingsStore.file, stateHolder)
+                            })
+                            Separator()
                             Item(stringResource(Res.string.menu_exit), onClick = {
                                 stateHolder.saveSettings()
                                 stateHolder.close()
@@ -201,6 +212,15 @@ fun main() {
                 }
             }
         }
+    }
+}
+
+
+private fun openSupportFile(path: java.nio.file.Path, stateHolder: AppStateHolder) {
+    when (val result = openInSystemEditor(path)) {
+        OpenFileResult.Opened -> Unit
+        is OpenFileResult.Missing -> stateHolder.reportUiError(uiText(Res.string.open_file_missing, path.toString()))
+        is OpenFileResult.Failed -> stateHolder.reportUiError(uiText(Res.string.open_file_failed, path.toString()))
     }
 }
 

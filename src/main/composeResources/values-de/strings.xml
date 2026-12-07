@@ -277,4 +277,13 @@
     <string name="export_bitrate_auto_value">Bitrate: auto, %1$d Mbps</string>
     <string name="export_bitrate_auto_pending">Bitrate: auto (aus dem Quellvideo)</string>
     <string name="export_bitrate_hint">Auto nutzt die Bitrate der Quelle, angepasst an die Ausgabeauflösung. Höhere Bitrate bedeutet bessere Qualität und größere Dateien; Walksnail nimmt mit etwa 25–50 Mbps auf.</string>
+    <string name="font_picker_title">OSD-Schrift wählen</string>
+    <string name="font_picker_search">Schriften suchen…</string>
+    <string name="font_picker_no_match">Keine Schrift passt zur Suche.</string>
+    <string name="font_filter_all">Alle</string>
+    <string name="font_filter_custom">Eigene</string>
+    <string name="menu_show_logs">Logs anzeigen</string>
+    <string name="menu_show_config">Konfigurationsdatei anzeigen</string>
+    <string name="open_file_missing">Datei nicht gefunden: %1$s</string>
+    <string name="open_file_failed">%1$s konnte nicht geöffnet werden</string>
 </resources>

@@ -277,4 +277,13 @@
     <string name="export_bitrate_auto_value">Débit : auto, %1$d Mbps</string>
     <string name="export_bitrate_auto_pending">Débit : auto (lu dans la vidéo source)</string>
     <string name="export_bitrate_hint">Auto utilise le débit de la source, adapté à la résolution de sortie. Un débit plus élevé donne une meilleure qualité et des fichiers plus gros ; Walksnail enregistre à environ 25–50 Mbps.</string>
+    <string name="font_picker_title">Choisir la police OSD</string>
+    <string name="font_picker_search">Rechercher des polices…</string>
+    <string name="font_picker_no_match">Aucune police ne correspond.</string>
+    <string name="font_filter_all">Toutes</string>
+    <string name="font_filter_custom">Personnelles</string>
+    <string name="menu_show_logs">Afficher les journaux</string>
+    <string name="menu_show_config">Afficher le fichier de configuration</string>
+    <string name="open_file_missing">Fichier introuvable : %1$s</string>
+    <string name="open_file_failed">Impossible d'ouvrir %1$s</string>
 </resources>
