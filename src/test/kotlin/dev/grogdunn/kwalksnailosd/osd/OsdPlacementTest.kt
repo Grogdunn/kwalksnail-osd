@@ -1,13 +1,19 @@
 package dev.grogdunn.kwalksnailosd.osd
 
+import dev.grogdunn.kwalksnailosd.generated.resources.Res
+import dev.grogdunn.kwalksnailosd.generated.resources.burn_no_osd_frames
 import dev.grogdunn.kwalksnailosd.osd.font.CharacterSize
 import dev.grogdunn.kwalksnailosd.osd.font.Font
 import dev.grogdunn.kwalksnailosd.osd.font.FontType
+import dev.grogdunn.kwalksnailosd.uiText
 import java.awt.Color
 import java.awt.image.BufferedImage
+import java.nio.file.Files
 import java.time.Duration
 import kotlin.test.Test
+import kotlin.io.path.createTempFile
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class OsdPlacementTest {
@@ -30,6 +36,18 @@ class OsdPlacementTest {
     @Test
     fun emptyOsdHasNoFrame() {
         assertNull(osdFrameAt(emptyList(), videoTimeMillis = 0.0, speedFactor = 1.0))
+    }
+
+    @Test
+    fun headerWithoutFramesIsRejectedWithAReadableMessage() {
+        val file = createTempFile("no-frames", ".osd")
+        val header = ByteArray(40)
+        "BTFL".toByteArray(Charsets.US_ASCII).copyInto(header)
+        Files.write(file, header)
+
+        val error = assertFailsWith<IllegalArgumentException> { OsdParser().parse(file) }
+        assertEquals(uiText(Res.string.burn_no_osd_frames), error.message)
+        Files.deleteIfExists(file)
     }
 
     @Test

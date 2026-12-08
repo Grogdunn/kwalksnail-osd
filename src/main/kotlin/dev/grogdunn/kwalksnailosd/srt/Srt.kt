@@ -73,20 +73,27 @@ fun srtLabel(data: SrtData, options: SrtOptions): String = buildString {
     if (options.showDistance) data.distanceMeters?.let { append(distance(it)) }
 }
 
-/** Assumes [cues] is sorted by non-decreasing [SrtCue.startMillis]. */
+/**
+ * The latest-started cue that covers [videoTimeMillis], or null in a gap, after the last cue or before the first.
+ * Assumes [cues] is sorted by non-decreasing [SrtCue.startMillis].
+ */
 fun srtCueAt(cues: List<SrtCue>, videoTimeMillis: Double): SrtCue? {
-    if (cues.isEmpty()) return null
     var low = 0
     var high = cues.size
     while (low < high) {
         val mid = (low + high) ushr 1
-        if (cues[mid].startMillis < videoTimeMillis) {
+        if (cues[mid].startMillis <= videoTimeMillis) {
             low = mid + 1
         } else {
             high = mid
         }
     }
-    return cues[if (low == 0) 0 else low - 1]
+    // Overlapping cues (malformed or merged files): an earlier, longer cue may still be active.
+    // shortcut: looks back at most 16 cues so gaps stay cheap; a deeper overlap shows no text until it ends.
+    for (index in low - 1 downTo maxOf(0, low - 16)) {
+        if (videoTimeMillis <= cues[index].endMillis) return cues[index]
+    }
+    return null
 }
 
 private fun oneDecimal(value: Double): String = String.format(Locale.US, "%.1f", value)

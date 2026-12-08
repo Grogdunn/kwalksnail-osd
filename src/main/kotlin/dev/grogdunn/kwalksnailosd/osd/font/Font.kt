@@ -3,6 +3,7 @@ package dev.grogdunn.kwalksnailosd.osd.font
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
 
 data class Font(
     val filePath: Path,
@@ -11,12 +12,17 @@ data class Font(
     val fontType: FontType,
     val characters: List<BufferedImage>
 ) {
+    // Body property, not a constructor one: stays out of equals/hashCode/copy. Burn and preview can read it concurrently.
+    private val resizedCharacters = ConcurrentHashMap<CharacterSize, List<BufferedImage>>()
+
     fun getCharacter(index: Int, targetSize: CharacterSize = characterSize): BufferedImage? {
-        val originalImage = characters.getOrNull(index) ?: return null
-        if (targetSize.width != characterSize.width || targetSize.height != characterSize.height) {
-            return resizeImage(originalImage, targetSize.width, targetSize.height)
+        if (index !in characters.indices) return null
+        if (targetSize.width == characterSize.width && targetSize.height == characterSize.height) {
+            return characters[index]
         }
-        return originalImage
+        return resizedCharacters.computeIfAbsent(targetSize) { size ->
+            characters.map { resizeImage(it, size.width, size.height) }
+        }[index]
     }
 
     private fun resizeImage(original: BufferedImage, targetWidth: Int, targetHeight: Int): BufferedImage {

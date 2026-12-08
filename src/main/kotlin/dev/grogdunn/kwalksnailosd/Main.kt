@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ButtonDefaults
@@ -55,6 +56,7 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.Modifier
@@ -141,7 +143,9 @@ fun main() {
                 .debounce(400)
                 .collect { settings -> withContext(Dispatchers.IO) { stateHolder.saveSettings(settings) } }
         }
-        val windowState = rememberWindowState(width = 1280.dp, height = 800.dp)
+        // Fit small laptop screens: maximumWindowBounds excludes the taskbar and is in the same units as dp.
+        val bounds = remember { java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }
+        val windowState = rememberWindowState(width = minOf(1280, bounds.width).dp, height = minOf(800, bounds.height).dp)
 
         DisposableEffect(stateHolder) {
             onDispose {
@@ -156,12 +160,24 @@ fun main() {
 
         CompositionLocalProvider(LocalWindowExceptionHandlerFactory provides exceptionHandler) {
             key(windowGeneration, language) {
-                Window(
-                    onCloseRequest = {
+                val quitTitle = stringResource(Res.string.quit_while_burning_title)
+                val quitMessage = stringResource(Res.string.quit_while_burning_message)
+                val quit = {
+                    val confirmed = !stateHolder.state.isBurning || javax.swing.JOptionPane.showConfirmDialog(
+                        null,
+                        quitMessage,
+                        quitTitle,
+                        javax.swing.JOptionPane.YES_NO_OPTION,
+                        javax.swing.JOptionPane.WARNING_MESSAGE,
+                    ) == javax.swing.JOptionPane.YES_OPTION
+                    if (confirmed) {
                         stateHolder.saveSettings()
                         stateHolder.close()
                         exitApplication()
-                    },
+                    }
+                }
+                Window(
+                    onCloseRequest = quit,
                     title = stringResource(Res.string.window_title),
                     state = windowState,
                     icon = painterResource(Res.drawable.app_icon),
@@ -176,16 +192,18 @@ fun main() {
                             stringResource(Res.string.menu_file),
                             mnemonic = stringResource(Res.string.menu_file_mnemonic).single(),
                         ) {
-                            Item(stringResource(Res.string.menu_open_video), onClick = {
-                                desktopFileDialog(openVideoTitle, allowedExtensions = listOf("mp4"), onCloseRequest = stateHolder::onFilePickerClosed)
+                            val pickersEnabled = !stateHolder.state.isBurning
+                            val lastFolder = stateHolder.state.lastFolder
+                            Item(stringResource(Res.string.menu_open_video), enabled = pickersEnabled, onClick = {
+                                desktopFileDialog(openVideoTitle, allowedExtensions = listOf("mp4"), initialDirectory = lastFolder, onCloseRequest = stateHolder::onFilePickerClosed)
                             })
-                            Item(stringResource(Res.string.menu_open_osd), onClick = {
-                                desktopFileDialog(openOsdTitle, allowedExtensions = listOf("osd"), onCloseRequest = stateHolder::onFilePickerClosed)
+                            Item(stringResource(Res.string.menu_open_osd), enabled = pickersEnabled, onClick = {
+                                desktopFileDialog(openOsdTitle, allowedExtensions = listOf("osd"), initialDirectory = lastFolder, onCloseRequest = stateHolder::onFilePickerClosed)
                             })
-                            Item(stringResource(Res.string.menu_open_srt), onClick = {
-                                desktopFileDialog(openSrtTitle, allowedExtensions = listOf("srt"), onCloseRequest = stateHolder::onFilePickerClosed)
+                            Item(stringResource(Res.string.menu_open_srt), enabled = pickersEnabled, onClick = {
+                                desktopFileDialog(openSrtTitle, allowedExtensions = listOf("srt"), initialDirectory = lastFolder, onCloseRequest = stateHolder::onFilePickerClosed)
                             })
-                            Item(stringResource(Res.string.menu_open_font), onClick = {
+                            Item(stringResource(Res.string.menu_open_font), enabled = pickersEnabled, onClick = {
                                 desktopFileDialog(openFontTitle, allowedExtensions = listOf("png"), onCloseRequest = stateHolder::onFontFilePickerClosed)
                             })
                             Separator()
@@ -199,11 +217,7 @@ fun main() {
                                 openSupportFile(settingsStore.file, stateHolder)
                             })
                             Separator()
-                            Item(stringResource(Res.string.menu_exit), onClick = {
-                                stateHolder.saveSettings()
-                                stateHolder.close()
-                                exitApplication()
-                            })
+                            Item(stringResource(Res.string.menu_exit), onClick = quit)
                         }
                         SettingsMenu(stateHolder)
                     }
@@ -222,6 +236,17 @@ private fun openSupportFile(path: java.nio.file.Path, stateHolder: AppStateHolde
         is OpenFileResult.Missing -> stateHolder.reportUiError(uiText(Res.string.open_file_missing, path.toString()))
         is OpenFileResult.Failed -> stateHolder.reportUiError(uiText(Res.string.open_file_failed, path.toString()))
     }
+}
+
+/** Opens with the default viewer; openSupportFile prefers "edit", which suits logs but not videos. */
+private fun openWithSystem(path: java.nio.file.Path, stateHolder: AppStateHolder) {
+    val opened = try {
+        java.awt.Desktop.getDesktop().open(path.toFile())
+        true
+    } catch (_: Exception) {
+        false
+    }
+    if (!opened) openSupportFile(path, stateHolder)
 }
 
 @Composable
@@ -269,6 +294,17 @@ private fun recoveringExceptionHandler(
 }
 
 private fun pasteShortcut(event: KeyEvent, stateHolder: AppStateHolder): Boolean {
+    // Left/Right step the preview one frame (Shift: 10). Focused text fields and sliders consume arrows first.
+    if (event.type == KeyEventType.KeyDown && (event.key == Key.DirectionLeft || event.key == Key.DirectionRight) &&
+        !event.isCtrlPressed && !event.isMetaPressed
+    ) {
+        val s = stateHolder.state
+        val info = s.videoInfo ?: return false
+        if (s.isBurning || s.osd == null || s.font == null) return false
+        val step = (if (event.isShiftPressed) 10f else 1f) * (if (event.key == Key.DirectionLeft) -1 else 1)
+        stateHolder.onFrameSelected((s.selectedFrame + step).coerceIn(0f, info.frameNumber.toFloat().coerceAtLeast(1f)))
+        return true
+    }
     if (event.type != KeyEventType.KeyDown || event.key != Key.V) return false
     if (!event.isCtrlPressed && !event.isMetaPressed) return false
     if (stateHolder.state.isBurning) return false
@@ -414,6 +450,7 @@ private fun LeftSidebarPanel(
         emptyLabel = stringResource(Res.string.folder_chooser_no_videos),
     )
     var pathEntryOpen by remember { mutableStateOf(false) }
+    val sourcesEnabled = !state.isBurning && !state.isScanningClips
 
     Column(
         modifier = modifier
@@ -431,14 +468,14 @@ private fun LeftSidebarPanel(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = { desktopFolderDialog(openFolderTitle, initialDirectory = state.lastFolder, videoListing = videoListing) { stateHolder.onFolderPicked(it) } },
-                enabled = !state.isBurning,
+                enabled = sourcesEnabled,
                 modifier = Modifier.weight(1f)
             ) {
                 Text(stringResource(Res.string.clips_open_folder), fontSize = 12.sp)
             }
             OutlinedButton(
                 onClick = { pathEntryOpen = !pathEntryOpen },
-                enabled = !state.isBurning,
+                enabled = sourcesEnabled,
             ) {
                 Text(stringResource(Res.string.clips_open_path), fontSize = 12.sp)
             }
@@ -446,7 +483,7 @@ private fun LeftSidebarPanel(
 
         if (pathEntryOpen) {
             PathEntry(
-                enabled = !state.isBurning,
+                enabled = sourcesEnabled,
                 onOpen = { text ->
                     stateHolder.openTypedPath(text)
                     if (stateHolder.state.uiError == null) pathEntryOpen = false
@@ -457,11 +494,11 @@ private fun LeftSidebarPanel(
 
         OutlinedButton(
             onClick = {
-                desktopMultiFileDialog(title = openVideosTitle, allowedExtensions = listOf("mp4")) {
+                desktopMultiFileDialog(title = openVideosTitle, allowedExtensions = listOf("mp4"), initialDirectory = state.lastFolder) {
                     stateHolder.onFilesPicked(it)
                 }
             },
-            enabled = !state.isBurning,
+            enabled = sourcesEnabled,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(stringResource(Res.string.clips_open_files), fontSize = 12.sp)
@@ -472,8 +509,9 @@ private fun LeftSidebarPanel(
                 title = stringResource(Res.string.file_video_mp4),
                 fileName = state.selectedMp4?.fileName?.toString(),
                 errorMessage = state.videoError,
+                enabled = !state.isBurning,
                 onSelectClick = {
-                    desktopFileDialog(openVideoTitle, allowedExtensions = listOf("mp4"), onCloseRequest = stateHolder::onFilePickerClosed)
+                    desktopFileDialog(openVideoTitle, allowedExtensions = listOf("mp4"), initialDirectory = state.lastFolder, onCloseRequest = stateHolder::onFilePickerClosed)
                 }
             )
 
@@ -482,8 +520,9 @@ private fun LeftSidebarPanel(
                 fileName = state.selectedOsd?.fileName?.toString(),
                 isLoading = state.isParsingOsd,
                 errorMessage = state.osdError,
+                enabled = !state.isBurning,
                 onSelectClick = {
-                    desktopFileDialog(openOsdTitle, allowedExtensions = listOf("osd"), onCloseRequest = stateHolder::onFilePickerClosed)
+                    desktopFileDialog(openOsdTitle, allowedExtensions = listOf("osd"), initialDirectory = state.lastFolder, onCloseRequest = stateHolder::onFilePickerClosed)
                 }
             )
 
@@ -492,8 +531,9 @@ private fun LeftSidebarPanel(
                 fileName = state.selectedSrt?.fileName?.toString(),
                 isLoading = state.isParsingSrt,
                 errorMessage = state.srtError,
+                enabled = !state.isBurning,
                 onSelectClick = {
-                    desktopFileDialog(openSrtTitle, allowedExtensions = listOf("srt"), onCloseRequest = stateHolder::onFilePickerClosed)
+                    desktopFileDialog(openSrtTitle, allowedExtensions = listOf("srt"), initialDirectory = state.lastFolder, onCloseRequest = stateHolder::onFilePickerClosed)
                 }
             )
         } else {
@@ -727,6 +767,20 @@ private fun BurnOptions(stateHolder: AppStateHolder) {
             style = MaterialTheme.typography.caption,
             color = Color.Gray,
         )
+        // The offset is saved across runs, so a leftover nudge must stay visible and undoable here.
+        if (state.osdOffsetX != 0 || state.osdOffsetY != 0) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(Res.string.export_simple_offset, state.osdOffsetX, state.osdOffsetY),
+                    style = MaterialTheme.typography.caption,
+                    color = Color.Gray,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = stateHolder::resetOsdOffset, enabled = controlsEnabled) {
+                    Text(stringResource(Res.string.export_reset), fontSize = 12.sp)
+                }
+            }
+        }
         return
     }
 
@@ -997,6 +1051,8 @@ private fun BurnStatusAndButton(stateHolder: AppStateHolder) {
     val batchOutputTitle = stringResource(Res.string.dialog_batch_output)
     val noSpaceTitle = stringResource(Res.string.osd_export_png_no_space_title)
     val confirmTitle = stringResource(Res.string.osd_export_png_confirm_title)
+    // Save next to the source clip, not in whatever folder the app was started from.
+    val outputFolder = state.selectedMp4?.parent ?: stateHolder.suggestedBatchOutputDir() ?: state.lastFolder
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.isBurning || state.burnMessage != null) {
@@ -1008,8 +1064,41 @@ private fun BurnStatusAndButton(stateHolder: AppStateHolder) {
         state.burnMessage?.let { message ->
             Text(text = message, style = MaterialTheme.typography.caption, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
+        if (!state.isBurning) state.lastOutput?.let { out ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // A PNG export writes a folder: "open" shows it, "show in folder" shows its parent.
+                TextButton(onClick = { openWithSystem(out, stateHolder) }) {
+                    Text(stringResource(Res.string.open_output), fontSize = 12.sp)
+                }
+                out.parent?.let { folder ->
+                    TextButton(onClick = { openWithSystem(folder, stateHolder) }) {
+                        Text(stringResource(Res.string.burn_open_folder), fontSize = 12.sp)
+                    }
+                }
+            }
+        }
         state.burnError?.let { error ->
-            Text(text = error, style = MaterialTheme.typography.caption, color = MaterialTheme.colors.error, maxLines = 6, overflow = TextOverflow.Ellipsis)
+            // Selectable so the ffmpeg tail can be pasted into a bug report.
+            SelectionContainer {
+                Text(text = error, style = MaterialTheme.typography.caption, color = MaterialTheme.colors.error, maxLines = 12, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        val enabled = if (exportingOsd) stateHolder.canStartOsdExport() else canBurn
+        if (!state.isBurning && !enabled) {
+            val list = state.clipList
+            // First missing piece, checked like canStartBurn: source files first, then the font.
+            val blocker = when {
+                state.isScanningClips || exportingOsd -> null
+                list != null && list.included().isEmpty() -> Res.string.burn_no_clips_selected
+                list != null && !batch && list.included().any { it.info.osd == null } -> Res.string.burn_multiclip_no_osd
+                list != null && !batch && list.included().any { it.info.videoInfo == null } -> Res.string.status_no_video
+                list != null && !batch && !list.canBurn(state.adaptResolution) -> Res.string.burn_multiclip_mismatch
+                list == null && (state.selectedMp4 == null || state.videoInfo == null) -> Res.string.status_no_video
+                list == null && state.osd == null -> Res.string.status_no_osd
+                state.font == null -> Res.string.status_no_font
+                else -> null
+            }
+            blocker?.let { Text(stringResource(it), style = MaterialTheme.typography.caption, color = Color.Gray) }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             if (state.isBurning) {
@@ -1027,7 +1116,7 @@ private fun BurnStatusAndButton(stateHolder: AppStateHolder) {
                                 if (path != null) stateHolder.startBurn(path)
                             }
                         } else if (!exportingOsd) {
-                            desktopSaveDialog(stateHolder.suggestedOutputName(), saveTitle) { path ->
+                            desktopSaveDialog(stateHolder.suggestedOutputName(), saveTitle, initialDirectory = outputFolder) { path ->
                                 if (path != null) stateHolder.startBurn(path)
                             }
                         } else if (state.osdExportMode == OsdExportMode.PngSequence) {
@@ -1039,8 +1128,8 @@ private fun BurnStatusAndButton(stateHolder: AppStateHolder) {
                                         null,
                                         uiText(
                                             Res.string.osd_export_png_no_space,
-                                            space.requiredBytes.toString(),
-                                            space.availableBytes.toString(),
+                                            formatByteSize(space.requiredBytes),
+                                            formatByteSize(space.availableBytes),
                                         ),
                                         noSpaceTitle,
                                         javax.swing.JOptionPane.WARNING_MESSAGE,
@@ -1067,16 +1156,18 @@ private fun BurnStatusAndButton(stateHolder: AppStateHolder) {
                                 stateHolder.suggestedOsdExportName(),
                                 saveOsdTitle,
                                 defaultExtension = stateHolder.osdExportDefaultExtension(),
+                                initialDirectory = outputFolder,
                             ) { path ->
                                 if (path != null) stateHolder.startOsdExport(path)
                             }
                         }
                     },
+                    // Red only when it can be pressed, so a disabled Burn looks like the other disabled buttons.
                     colors = ButtonDefaults.outlinedButtonColors(
-                        backgroundColor = Color.Red,
+                        backgroundColor = if (enabled) Color.Red else Color.Transparent,
                         contentColor = Color.Black
                     ),
-                    enabled = if (exportingOsd) stateHolder.canStartOsdExport() else canBurn
+                    enabled = enabled
                 ) {
                     Text(
                         stringResource(
@@ -1100,6 +1191,7 @@ private fun FileSelectorCard(
     fileName: String?,
     isLoading: Boolean = false,
     errorMessage: String? = null,
+    enabled: Boolean = true,
     onSelectClick: () -> Unit
 ) {
     Card(
@@ -1144,6 +1236,7 @@ private fun FileSelectorCard(
 
             OutlinedButton(
                 onClick = onSelectClick,
+                enabled = enabled,
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = ButtonDefaults.ContentPadding
             ) {
@@ -1375,6 +1468,11 @@ private fun StatusBar(
                         )
                     }
 
+                    state.isScanningClips -> {
+                        CircularProgressIndicator(modifier = Modifier.height(12.dp).width(12.dp), strokeWidth = 2.dp)
+                        Text(stringResource(Res.string.status_scanning_clips), style = MaterialTheme.typography.caption)
+                    }
+
                     state.clipList != null -> {
                         val list = state.clipList
                         Text(
@@ -1479,7 +1577,7 @@ private fun formatTimestamp(secondsDouble: Double): String {
 
 private fun chromaHex(argb: Int): String = "#%08X".format(argb.toLong() and 0xFFFFFFFFL)
 
-private fun formatByteSize(bytes: Long): String {
+internal fun formatByteSize(bytes: Long): String {
     val units = arrayOf("B", "KB", "MB", "GB", "TB")
     var value = bytes.toDouble().coerceAtLeast(0.0)
     var unit = 0

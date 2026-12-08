@@ -333,7 +333,8 @@ class OsdExporter(
                 font,
                 offsetX = settings.offsetX,
                 offsetY = settings.offsetY,
-                nearestNeighbor = true,
+                // Chroma key only: bicubic edges would blend into the key color and leave a fringe after keying.
+                nearestNeighbor = !transparent,
             )
         }
         val cue = srt?.let { srtCueAt(it.cues, videoTimeMillis)?.data }

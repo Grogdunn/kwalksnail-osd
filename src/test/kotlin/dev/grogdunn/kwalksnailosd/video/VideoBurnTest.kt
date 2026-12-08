@@ -1,5 +1,7 @@
 package dev.grogdunn.kwalksnailosd.video
 
+import dev.grogdunn.kwalksnailosd.generated.resources.Res
+import dev.grogdunn.kwalksnailosd.generated.resources.burn_decoder_failed
 import dev.grogdunn.kwalksnailosd.osd.OsdParser
 import dev.grogdunn.kwalksnailosd.srt.SrtOptions
 import dev.grogdunn.kwalksnailosd.srt.SrtParser
@@ -8,6 +10,7 @@ import dev.grogdunn.kwalksnailosd.osd.Position
 import dev.grogdunn.kwalksnailosd.osd.font.CharacterSize
 import dev.grogdunn.kwalksnailosd.osd.font.Font
 import dev.grogdunn.kwalksnailosd.osd.font.FontType
+import dev.grogdunn.kwalksnailosd.uiText
 import kotlinx.coroutines.CancellationException
 import java.awt.Color
 import java.awt.image.BufferedImage
@@ -262,6 +265,50 @@ class VideoBurnTest {
                 isCancelled = { framesReported > 0 },
             )
         }
+        assertFalse(output.exists())
+    }
+
+    @Test
+    fun decoderDyingMidFileFailsTheBurnAndDeletesTheOutput() {
+        org.junit.jupiter.api.Assumptions.assumeFalse(
+            System.getProperty("os.name").orEmpty().lowercase().contains("win"),
+            "lo stub è uno script di shell",
+        )
+        val ffmpeg = FfmpegLocator().locateFor(VideoCodec.H264)
+        val directory = createTempDirectory("burn-decoder-dies")
+        val input = directory.resolve("clip.mp4")
+        renderTestSrc(ffmpeg, input, width = 320, height = 180, fps = 10, seconds = 2, withAudio = false)
+        val videoInfo = VideoParser().use { it.getVideoInfo(input) }
+        val output = directory.resolve("clip_with_osd.mp4")
+        // Like a source that breaks mid-file: the decoder hands over 5 whole frames, then exits with an error.
+        val frameBytes = 320 * 180 * 3
+        val wrapper = directory.resolve("ffmpeg")
+        Files.writeString(
+            wrapper,
+            """
+            #!/bin/sh
+            export LD_LIBRARY_PATH='${ffmpeg.toAbsolutePath().parent}'
+            case " ${'$'}* " in
+              *" -fps_mode cfr "*) '${ffmpeg.toAbsolutePath()}' "${'$'}@" | head -c ${5 * frameBytes}; exit 1 ;;
+            esac
+            exec '${ffmpeg.toAbsolutePath()}' "${'$'}@"
+            """.trimIndent(),
+        )
+        wrapper.toFile().setExecutable(true)
+
+        val error = assertFailsWith<VideoBurnException> {
+            VideoBurner(wrapper).burn(
+                input,
+                output,
+                videoInfo,
+                OsdParser().parse(writeOsd(directory.resolve("clip.osd"))),
+                magentaFont(),
+                BurnSettings(VideoCodec.H264, 4, BurnEncoderPreference.Software, 0, 0, adjustPlaybackSpeed = false),
+            )
+        }
+        val expectedFrames = videoInfo.frameNumber.takeIf { it > 0 } ?: 20
+        val prefix = uiText(Res.string.burn_decoder_failed, 5, expectedFrames, "").trim()
+        assertTrue(error.message.orEmpty().startsWith(prefix), error.message)
         assertFalse(output.exists())
     }
 

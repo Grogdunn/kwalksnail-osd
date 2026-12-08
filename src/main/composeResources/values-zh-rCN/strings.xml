@@ -30,7 +30,7 @@
     <string name="clips_mode_batch">逐个分别转换</string>
     <string name="clips_batch_hint">每个选中的视频都会使用各自的 OSD/SRT 烧录，保存为所选文件夹中的 &lt;名称&gt;_with_osd.mp4。</string>
     <string name="clips_restore_order">恢复 A→Z 排序</string>
-    <string name="clips_exclude">排除</string>
+    <string name="clips_include">包含</string>
     <string name="clips_column_resolution">分辨率</string>
     <string name="clips_column_fps">帧率</string>
     <string name="clips_column_duration">时长</string>
@@ -137,13 +137,14 @@
     <string name="burn_saved_software_fallback">已使用 %2$s 保存 %1$s（软件回退）</string>
     <string name="burn_cancelled">导出已取消</string>
     <string name="burn_failed">导出失败</string>
-    <string name="burn_progress">帧 %1$d / %2$d · %3$s</string>
+    <string name="burn_progress">帧 %1$d / %2$d · %3$s — 剩余 %4$s</string>
     <string name="burn_saved_progress">已保存 %1$s · %2$s</string>
     <string name="burn_hardware_unusable">无法使用编码器 %1$s，改用 %2$s。</string>
     <string name="burn_both_encoders_failed">硬件编码器 %1$s 失败（%2$s）。%3$s 也失败了：%4$s</string>
     <string name="burn_no_osd_frames">OSD 文件中没有帧。</string>
     <string name="burn_ffmpeg_timeout">ffmpeg 未能及时完成文件写入。%1$s</string>
     <string name="burn_ffmpeg_no_frames">ffmpeg 没有生成任何视频帧。%1$s</string>
+    <string name="burn_decoder_failed">ffmpeg 读取源视频 %2$d 帧中的 %1$d 帧后停止。%3$s</string>
     <string name="burn_frame_buffer">帧缓冲异常：%1$d 字节，应为 %2$d 字节。</string>
     <string name="burn_ffmpeg_start">无法启动 ffmpeg（%1$s）：%2$s</string>
     <string name="burn_ffmpeg_short_frame">ffmpeg 在 %2$d 字节的帧中第 %1$d 字节处关闭了视频。</string>
@@ -157,11 +158,12 @@
     <string name="burn_multiclip_empty">没有可导出的片段。</string>
     <string name="burn_multiclip_mismatch">所有片段必须具有相同的分辨率和帧率。</string>
     <string name="burn_multiclip_no_osd">每个片段都需要 OSD 数据。</string>
+    <string name="burn_no_clips_selected">未勾选任何片段。请勾选要烧录的片段；没有 OSD 数据的片段默认不勾选。</string>
     <string name="burn_multiclip_progress">片段 %1$d/%2$d — %3$d%% — 剩余 %4$s</string>
     <string name="burn_multiclip_muxing">正在合并片段…</string>
     <string name="batch_job_no_video">无法读取视频</string>
     <string name="batch_job_no_osd">此片段没有 OSD 文件</string>
-    <string name="batch_progress">视频 %1$d/%2$d — %3$s — %4$d%%</string>
+    <string name="batch_progress">视频 %1$d/%2$d — %3$s — %4$d%% — 剩余 %5$s</string>
     <string name="batch_summary">批量处理完成：%1$d 个完成，%2$d 个失败，%3$d 个已取消</string>
     <string name="batch_some_failed">%1$d 个视频失败 — 详情见片段列表</string>
     <string name="batch_start">全部转换</string>
@@ -188,7 +190,7 @@
     <string name="ffmpeg_no_h264">没有 H.264 软件编码器。JavaCV 库中的 ffmpeg 包含 libopenh264；否则需要 PATH 中带有 libx264 的 ffmpeg。</string>
     <string name="ffmpeg_no_h265">没有 H.265 软件编码器。JavaCV 库中的 ffmpeg（即安装包中的版本）不包含 libx265（它是 LGPL 版本，H.264 使用 libopenh264）。请安装带有 libx265 的 ffmpeg，或导出为 H.264。</string>
     <string name="osd_export_missing_encoder">ffmpeg 没有编码器 %1$s，此模式的纯 OSD 导出需要它。</string>
-    <string name="osd_export_png_no_space">磁盘空间不足以保存 PNG 序列：需要 %1$s 字节，可用 %2$s 字节。</string>
+    <string name="osd_export_png_no_space">磁盘空间不足以保存 PNG 序列：需要 %1$s，可用 %2$s。</string>
     <string name="osd_export_progress">OSD 导出帧 %1$d / %2$d · %3$s</string>
     <string name="osd_export_mode">模式</string>
     <string name="osd_export_mode_burn">烧录</string>
@@ -275,4 +277,12 @@
     <string name="menu_show_config">显示配置文件</string>
     <string name="open_file_missing">未找到文件：%1$s</string>
     <string name="open_file_failed">无法打开 %1$s</string>
+    <string name="clips_missing_osd">这些片段没有 OSD：%1$s。取消勾选它们即可合并其余片段。</string>
+    <string name="burn_open_folder">在文件夹中显示</string>
+    <string name="open_output">打开视频</string>
+    <string name="status_scanning_clips">正在扫描片段…</string>
+    <string name="export_simple_offset">OSD 偏移 %1$d, %2$d</string>
+    <string name="save_replace_existing">%1$s 已存在。要替换吗？</string>
+    <string name="quit_while_burning_title">正在导出</string>
+    <string name="quit_while_burning_message">导出仍在进行。要退出并放弃吗？</string>
 </resources>

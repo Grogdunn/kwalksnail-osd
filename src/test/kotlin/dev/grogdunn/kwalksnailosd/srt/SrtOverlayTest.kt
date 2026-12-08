@@ -9,6 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -78,8 +79,9 @@ class SrtOverlayTest {
         assertTrue(file.hasDebugFields)
 
         assertEquals(file.cues[0], srtCueAt(file.cues, 0.0))
-        assertEquals(file.cues[0], srtCueAt(file.cues, 1000.0))
-        assertEquals(file.cues[1], srtCueAt(file.cues, 1001.0))
+        assertEquals(file.cues[0], srtCueAt(file.cues, 500.0))
+        assertNull(srtCueAt(file.cues, 750.0), "no text in the gap after a cue ends")
+        assertEquals(file.cues[1], srtCueAt(file.cues, 1000.0))
         assertEquals(file.cues[2].data, srtCueAt(file.cues, 2001.0)?.data)
         Files.deleteIfExists(path)
     }

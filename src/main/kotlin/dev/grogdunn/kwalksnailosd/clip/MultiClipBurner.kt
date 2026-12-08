@@ -346,24 +346,6 @@ class MultiClipBurner(
             return String.format(Locale.US, "%.3f", seconds.coerceAtLeast(0.001))
         }
 
-        fun remainingSeconds(fraction: Float, startedNanos: Long): Long {
-            val elapsedNanos = (System.nanoTime() - startedNanos).coerceAtLeast(0L)
-            val remainingNanos = elapsedNanos.toDouble() * (1.0 - fraction) / fraction
-            return (remainingNanos / 1_000_000_000.0).roundToLong().coerceAtLeast(0L)
-        }
-
-        fun formatEta(totalSeconds: Long): String {
-            val seconds = totalSeconds.coerceAtLeast(0L)
-            val hours = seconds / 3600
-            val minutes = (seconds % 3600) / 60
-            val secs = seconds % 60
-            return if (hours > 0) {
-                String.format(Locale.US, "%d:%02d:%02d", hours, minutes, secs)
-            } else {
-                String.format(Locale.US, "%02d:%02d", minutes, secs)
-            }
-        }
-
         fun createWorkDir(output: Path): Path {
             val parent = output.toAbsolutePath().parent
             return if (parent != null && Files.isDirectory(parent)) {
@@ -406,5 +388,23 @@ class MultiClipBurner(
             } catch (_: Exception) {
             }
         }
+    }
+}
+
+internal fun remainingSeconds(fraction: Float, startedNanos: Long): Long {
+    val elapsedNanos = (System.nanoTime() - startedNanos).coerceAtLeast(0L)
+    val remainingNanos = elapsedNanos.toDouble() * (1.0 - fraction) / fraction
+    return (remainingNanos / 1_000_000_000.0).roundToLong().coerceAtLeast(0L)
+}
+
+internal fun formatEta(totalSeconds: Long): String {
+    val seconds = totalSeconds.coerceAtLeast(0L)
+    val hours = seconds / 3600
+    val minutes = (seconds % 3600) / 60
+    val secs = seconds % 60
+    return if (hours > 0) {
+        String.format(Locale.US, "%d:%02d:%02d", hours, minutes, secs)
+    } else {
+        String.format(Locale.US, "%02d:%02d", minutes, secs)
     }
 }

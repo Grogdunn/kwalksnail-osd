@@ -102,6 +102,19 @@ class FontPackImporterTest {
     }
 
     @Test
+    fun oversizedZipEntryIsRejected() {
+        val zip = root.resolve("bomb.zip")
+        ZipOutputStream(Files.newOutputStream(zip)).use { out ->
+            out.putNextEntry(ZipEntry("Huge_36.png"))
+            val zeros = ByteArray(1024 * 1024)
+            repeat(65) { out.write(zeros) } // one MiB over the 64 MiB per-entry cap; deflates to a few KiB
+            out.closeEntry()
+        }
+
+        assertFailsWith<FontPackException> { FontPackImporter().import(zip, library, emptyList()) }
+    }
+
+    @Test
     fun packsWithoutFontsAreRejected() {
         val empty = Files.createDirectories(root.resolve("empty"))
         empty.resolve("notes.txt").writeText("nothing")

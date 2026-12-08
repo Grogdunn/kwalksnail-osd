@@ -46,3 +46,6 @@ bin/
 .DS_Store
 ### Idea ###
 .idea
+
+### Cursor ###
+.cursor/
