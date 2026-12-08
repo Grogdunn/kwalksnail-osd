@@ -204,7 +204,7 @@ fun main() {
                                 desktopFileDialog(openSrtTitle, allowedExtensions = listOf("srt"), initialDirectory = lastFolder, onCloseRequest = stateHolder::onFilePickerClosed)
                             })
                             Item(stringResource(Res.string.menu_open_font), enabled = pickersEnabled, onClick = {
-                                desktopFileDialog(openFontTitle, allowedExtensions = listOf("png"), onCloseRequest = stateHolder::onFontFilePickerClosed)
+                                desktopFileDialog(openFontTitle, allowedExtensions = listOf("png"), initialDirectory = stateHolder.state.lastFontFolder, onCloseRequest = stateHolder::onFontFilePickerClosed)
                             })
                             Separator()
                             Item(stringResource(Res.string.menu_show_logs), onClick = {
@@ -1576,14 +1576,3 @@ private fun formatTimestamp(secondsDouble: Double): String {
 }
 
 private fun chromaHex(argb: Int): String = "#%08X".format(argb.toLong() and 0xFFFFFFFFL)
-
-internal fun formatByteSize(bytes: Long): String {
-    val units = arrayOf("B", "KB", "MB", "GB", "TB")
-    var value = bytes.toDouble().coerceAtLeast(0.0)
-    var unit = 0
-    while (value >= 1024.0 && unit < units.lastIndex) {
-        value /= 1024.0
-        unit++
-    }
-    return if (unit == 0) "$bytes ${units[unit]}" else "%.1f %s".format(value, units[unit])
-}

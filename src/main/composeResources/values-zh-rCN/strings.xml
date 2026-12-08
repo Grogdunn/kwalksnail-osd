@@ -166,6 +166,7 @@
     <string name="batch_progress">视频 %1$d/%2$d — %3$s — %4$d%% — 剩余 %5$s</string>
     <string name="batch_summary">批量处理完成：%1$d 个完成，%2$d 个失败，%3$d 个已取消</string>
     <string name="batch_some_failed">%1$d 个视频失败 — 详情见片段列表</string>
+    <string name="batch_all_done">无需处理：这 %1$d 个片段已用当前设置烧录到此文件夹。更改设置或选择其他文件夹即可重新烧录。</string>
     <string name="batch_start">全部转换</string>
     <string name="batch_state_pending">等待中</string>
     <string name="batch_state_running">烧录中… %1$d%%</string>

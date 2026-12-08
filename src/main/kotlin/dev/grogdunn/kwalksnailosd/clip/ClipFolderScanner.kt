@@ -16,8 +16,7 @@ private val logger = KotlinLogging.logger {}
 class ClipFolderScanner {
     fun scan(folder: Path, probe: (Path) -> VideoInfo): ClipList {
         val grouped = listGroups(folder)
-        // A clip without .osd (e.g. an earlier *_with_osd.mp4 output) starts unticked so it does not block Join.
-        val entries = grouped.map { files -> probeEntry(files, probe).copy(excluded = files.osd == null) }
+        val entries = grouped.map { files -> probeEntry(files, probe) }
         return ClipList(
             folder = folder,
             entries = entries,
@@ -87,6 +86,8 @@ class ClipFolderScanner {
         return ClipEntry(
             id = files.video.toString(),
             info = ClipInfo(files = files, videoInfo = videoInfo, probeError = probeError),
+            // A clip without .osd (e.g. an earlier *_with_osd.mp4 output) starts unticked so it does not block Join.
+            excluded = files.osd == null,
         )
     }
 }
