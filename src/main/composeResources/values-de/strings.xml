@@ -32,7 +32,7 @@
     <string name="clips_mode_batch">Jedes einzeln konvertieren</string>
     <string name="clips_batch_hint">Jedes eingeschlossene Video wird mit eigenem OSD/SRT nach &lt;name&gt;_with_osd.mp4 im gewählten Ordner gebrannt.</string>
     <string name="clips_restore_order">A→Z wiederherstellen</string>
-    <string name="clips_exclude">Ausschließen</string>
+    <string name="clips_include">Einschließen</string>
     <string name="clips_column_resolution">Aufl.</string>
     <string name="clips_column_fps">FPS</string>
     <string name="clips_column_duration">Dauer</string>
@@ -145,13 +145,14 @@
     <string name="burn_saved_software_fallback">%1$s mit %2$s gespeichert (Software-Fallback)</string>
     <string name="burn_cancelled">Export abgebrochen</string>
     <string name="burn_failed">Export fehlgeschlagen</string>
-    <string name="burn_progress">Frame %1$d / %2$d · %3$s</string>
+    <string name="burn_progress">Frame %1$d / %2$d · %3$s — ETA %4$s</string>
     <string name="burn_saved_progress">%1$s gespeichert · %2$s</string>
     <string name="burn_hardware_unusable">Encoder %1$s ist nicht nutzbar. %2$s wird verwendet.</string>
     <string name="burn_both_encoders_failed">Hardware-Encoder %1$s ist fehlgeschlagen (%2$s). %3$s ist ebenfalls fehlgeschlagen: %4$s</string>
     <string name="burn_no_osd_frames">Die OSD-Datei enthält keine Frames.</string>
     <string name="burn_ffmpeg_timeout">ffmpeg hat die Datei nicht rechtzeitig geschlossen. %1$s</string>
     <string name="burn_ffmpeg_no_frames">ffmpeg hat keine Video-Frames erzeugt. %1$s</string>
+    <string name="burn_decoder_failed">ffmpeg hat das Quellvideo nach %1$d von %2$d Frames nicht weiter gelesen. %3$s</string>
     <string name="burn_frame_buffer">Unerwarteter Frame-Puffer: %1$d Bytes statt %2$d.</string>
     <string name="burn_ffmpeg_start">ffmpeg konnte nicht gestartet werden (%1$s): %2$s</string>
     <string name="burn_ffmpeg_short_frame">ffmpeg hat das Video bei %1$d Bytes eines Frames von %2$d geschlossen.</string>
@@ -165,11 +166,12 @@
     <string name="burn_multiclip_empty">Keine Clips zum Exportieren.</string>
     <string name="burn_multiclip_mismatch">Die Clips müssen dieselbe Auflösung und Bildrate haben.</string>
     <string name="burn_multiclip_no_osd">Jeder Clip benötigt OSD-Daten.</string>
+    <string name="burn_no_clips_selected">Kein Clip ist angehakt. Hake die Clips zum Einbrennen an; Clips ohne OSD-Daten sind anfangs nicht angehakt.</string>
     <string name="burn_multiclip_progress">Clip %1$d/%2$d — %3$d%% — ETA %4$s</string>
     <string name="burn_multiclip_muxing">Clips werden zusammengefügt…</string>
     <string name="batch_job_no_video">Das Video konnte nicht gelesen werden</string>
     <string name="batch_job_no_osd">Keine OSD-Datei für diesen Clip</string>
-    <string name="batch_progress">Video %1$d/%2$d — %3$s — %4$d%%</string>
+    <string name="batch_progress">Video %1$d/%2$d — %3$s — %4$d%% — ETA %5$s</string>
     <string name="batch_summary">Stapel fertig: %1$d erledigt, %2$d fehlgeschlagen, %3$d abgebrochen</string>
     <string name="batch_some_failed">%1$d Video(s) fehlgeschlagen — Details in der Clipliste</string>
     <string name="batch_start">Alle konvertieren</string>
@@ -198,7 +200,7 @@
     <string name="ffmpeg_no_h264">Kein Software-Encoder für H.264. Das ffmpeg der JavaCV-Bibliotheken enthält libopenh264; sonst wird ein ffmpeg mit libx264 im PATH benötigt.</string>
     <string name="ffmpeg_no_h265">Kein Software-Encoder für H.265. Das ffmpeg der JavaCV-Bibliotheken, das aus den Paketen, enthält kein libx265 (es ist ein LGPL-Build und nutzt für H.264 libopenh264). Installiere ffmpeg mit libx265 oder exportiere als H.264.</string>
     <string name="osd_export_missing_encoder">ffmpeg hat keinen Encoder %1$s. Der reine OSD-Export braucht ihn für diesen Modus.</string>
-    <string name="osd_export_png_no_space">Nicht genug Speicherplatz für die PNG-Sequenz: %1$s Bytes erforderlich, %2$s verfügbar.</string>
+    <string name="osd_export_png_no_space">Nicht genug Speicherplatz für die PNG-Sequenz: %1$s erforderlich, %2$s verfügbar.</string>
     <string name="osd_export_progress">OSD-Export Frame %1$d / %2$d · %3$s</string>
     <string name="osd_export_mode">Modus</string>
     <string name="osd_export_mode_burn">Burn</string>
@@ -286,4 +288,12 @@
     <string name="menu_show_config">Konfigurationsdatei anzeigen</string>
     <string name="open_file_missing">Datei nicht gefunden: %1$s</string>
     <string name="open_file_failed">%1$s konnte nicht geöffnet werden</string>
+    <string name="clips_missing_osd">Kein OSD für: %1$s. Diese Clips abwählen, um die anderen zu verbinden.</string>
+    <string name="burn_open_folder">Im Ordner anzeigen</string>
+    <string name="open_output">Video öffnen</string>
+    <string name="status_scanning_clips">Clips werden gelesen…</string>
+    <string name="export_simple_offset">OSD-Versatz %1$d, %2$d</string>
+    <string name="save_replace_existing">%1$s existiert bereits. Ersetzen?</string>
+    <string name="quit_while_burning_title">Export läuft</string>
+    <string name="quit_while_burning_message">Ein Export läuft noch. Beenden und verwerfen?</string>
 </resources>

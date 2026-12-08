@@ -1,6 +1,7 @@
 package dev.grogdunn.kwalksnailosd.osd
 
 import dev.grogdunn.kwalksnailosd.generated.resources.Res
+import dev.grogdunn.kwalksnailosd.generated.resources.burn_no_osd_frames
 import dev.grogdunn.kwalksnailosd.generated.resources.error_osd_frame
 import dev.grogdunn.kwalksnailosd.generated.resources.error_osd_frame_length
 import dev.grogdunn.kwalksnailosd.generated.resources.error_osd_header
@@ -39,6 +40,7 @@ class OsdParser {
                 frames.add(parseFrame(frameBytes))
             }
 
+            if (frames.isEmpty()) throw IllegalArgumentException(uiText(Res.string.burn_no_osd_frames))
             // Sorted so osdFrameAt can binary-search. Valid files are already non-decreasing; a malformed file may not be.
             frames.sortBy { it.timestampMillis }
             val frameIntervalMillis = (frames.last().timestampMillis - frames.first().timestampMillis).toDouble() / (frames.size - 1).toDouble()

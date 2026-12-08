@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -59,7 +60,8 @@ import dev.grogdunn.kwalksnailosd.generated.resources.clips_column_osd
 import dev.grogdunn.kwalksnailosd.generated.resources.clips_column_resolution
 import dev.grogdunn.kwalksnailosd.generated.resources.clips_column_srt
 import dev.grogdunn.kwalksnailosd.generated.resources.clips_drag_handle
-import dev.grogdunn.kwalksnailosd.generated.resources.clips_exclude
+import dev.grogdunn.kwalksnailosd.generated.resources.clips_include
+import dev.grogdunn.kwalksnailosd.generated.resources.clips_missing_osd
 import dev.grogdunn.kwalksnailosd.generated.resources.clips_fps
 import dev.grogdunn.kwalksnailosd.generated.resources.clips_mismatch_both
 import dev.grogdunn.kwalksnailosd.generated.resources.clips_mismatch_fps
@@ -133,6 +135,14 @@ internal fun ClipListPanel(stateHolder: AppStateHolder) {
             }
         }
         if (!state.batchMode) MismatchMessage(clipList, state.adaptResolution)
+        val noOsd = clipList.included().filter { it.info.osd == null }
+        if (!state.batchMode && noOsd.isNotEmpty()) {
+            Text(
+                stringResource(Res.string.clips_missing_osd, noOsd.joinToString { it.info.files.baseName }),
+                style = MaterialTheme.typography.caption,
+                color = MaterialTheme.colors.error,
+            )
+        }
         Text(
             text = listOf(
                 stringResource(Res.string.clips_column_resolution),
@@ -222,7 +232,7 @@ private fun ClipRow(
         else -> Color(0xFF2C2C2C)
     }
     val background = if (highlighted) MaterialTheme.colors.error.copy(alpha = 0.15f) else MaterialTheme.colors.surface
-    val excludeLabel = stringResource(Res.string.clips_exclude)
+    val includeLabel = stringResource(Res.string.clips_include)
     val dragLabel = stringResource(Res.string.clips_drag_handle)
     val moveUpLabel = stringResource(Res.string.clips_move_up)
     val moveDownLabel = stringResource(Res.string.clips_move_down)
@@ -237,6 +247,18 @@ private fun ClipRow(
             .padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
+        // Own line: every Walksnail file starts with "AvatarG", so a squeezed name reads the same on every row.
+        Text(
+            text = info.files.baseName,
+            style = MaterialTheme.typography.body2,
+            fontWeight = FontWeight.SemiBold,
+            color = if (entry.excluded) Color.Gray else MaterialTheme.colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = canPreview) { stateHolder.previewClip(entry.id) },
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -261,22 +283,14 @@ private fun ClipRow(
                 enabled = editsEnabled && index < lastIndex,
                 onClick = { stateHolder.moveClipDown(entry.id) },
             )
+            // Ticked = included, the usual reading of a checkbox in a list.
             Checkbox(
-                checked = entry.excluded,
-                onCheckedChange = { stateHolder.setClipExcluded(entry.id, it) },
+                checked = !entry.excluded,
+                onCheckedChange = { stateHolder.setClipExcluded(entry.id, !it) },
                 enabled = editsEnabled,
-                modifier = Modifier.semantics { contentDescription = excludeLabel },
+                modifier = Modifier.semantics { contentDescription = includeLabel },
             )
-            Text(
-                text = info.files.baseName,
-                style = MaterialTheme.typography.body2,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable(enabled = canPreview) { stateHolder.previewClip(entry.id) },
-            )
+            Spacer(Modifier.weight(1f))
             OutlinedButton(
                 onClick = { stateHolder.previewClip(entry.id) },
                 enabled = canPreview,

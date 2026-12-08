@@ -1,16 +1,23 @@
 package dev.grogdunn.kwalksnailosd.clip
 
+import dev.grogdunn.kwalksnailosd.generated.resources.Res
+import dev.grogdunn.kwalksnailosd.generated.resources.error_video_unreadable
 import dev.grogdunn.kwalksnailosd.lookupFiles
+import dev.grogdunn.kwalksnailosd.uiText
+import io.github.oshai.kotlinlogging.KotlinLogging
 import dev.grogdunn.kwalksnailosd.video.VideoInfo
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.extension
 import kotlin.io.path.nameWithoutExtension
 
+private val logger = KotlinLogging.logger {}
+
 class ClipFolderScanner {
     fun scan(folder: Path, probe: (Path) -> VideoInfo): ClipList {
         val grouped = listGroups(folder)
-        val entries = grouped.map { files -> probeEntry(files, probe) }
+        // A clip without .osd (e.g. an earlier *_with_osd.mp4 output) starts unticked so it does not block Join.
+        val entries = grouped.map { files -> probeEntry(files, probe).copy(excluded = files.osd == null) }
         return ClipList(
             folder = folder,
             entries = entries,
@@ -74,7 +81,8 @@ class ClipFolderScanner {
         val (videoInfo, probeError) = try {
             probe(files.video) to null
         } catch (exception: Exception) {
-            null to (exception.message ?: "unreadable")
+            logger.warn(exception) { "Could not probe ${files.video}" }
+            null to uiText(Res.string.error_video_unreadable)
         }
         return ClipEntry(
             id = files.video.toString(),

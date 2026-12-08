@@ -1,9 +1,12 @@
 package dev.grogdunn.kwalksnailosd.video
 
+import dev.grogdunn.kwalksnailosd.clip.formatEta
+import dev.grogdunn.kwalksnailosd.clip.remainingSeconds
 import dev.grogdunn.kwalksnailosd.generated.resources.Res
 import dev.grogdunn.kwalksnailosd.generated.resources.burn_bad_bitrate
 import dev.grogdunn.kwalksnailosd.generated.resources.burn_bad_frame_rate
 import dev.grogdunn.kwalksnailosd.generated.resources.burn_bad_resolution
+import dev.grogdunn.kwalksnailosd.generated.resources.burn_decoder_failed
 import dev.grogdunn.kwalksnailosd.generated.resources.burn_encoder_stopped
 import dev.grogdunn.kwalksnailosd.generated.resources.burn_ffmpeg_no_frames
 import dev.grogdunn.kwalksnailosd.generated.resources.burn_ffmpeg_short_frame
@@ -175,8 +178,14 @@ class VideoBurner(
         var framesWritten = 0
         try {
             val preview = onPreviewFrame?.let { PreviewSampler(it) }
-            val raw = ByteArray(frameBytes)
+            // One frame buffer for the whole encode: the decoder fills its raster directly and the encoder reads it back.
+            val image = BufferedImage(width, height, BufferedImage.TYPE_3BYTE_BGR)
+            val raw = (image.raster.dataBuffer as DataBufferByte).data
+            if (raw.size != frameBytes) {
+                throw VideoBurnException(uiText(Res.string.burn_frame_buffer, raw.size, frameBytes))
+            }
             val encoderOutput = BufferedOutputStream(encoderProcess.outputStream, frameBytes.coerceAtMost(1 shl 20))
+            val startedNanos = System.nanoTime()
             decoder.inputStream.use { decoderOutput ->
                 encoderOutput.use { encoded ->
                     while (readFully(decoderOutput, raw)) {
@@ -187,26 +196,38 @@ class VideoBurner(
                         val videoTimeMillis = framesWritten / videoInfo.frameRate * 1000.0
                         val osdFrame = osdFrameAt(osd.frames, videoTimeMillis, speedFactor)
                             ?: throw VideoBurnException(uiText(Res.string.burn_no_osd_frames))
-                        val drawn = drawOsd(
-                            raw, width, height, osdFrame, font, settings.offsetX, settings.offsetY,
-                            srt, srtOptions, videoTimeMillis,
-                        )
-                        preview?.offer(framesWritten, drawn)
+                        drawOsd(image, osdFrame, font, settings.offsetX, settings.offsetY, srt, srtOptions, videoTimeMillis)
+                        // PreviewSampler copies synchronously, so reusing image for the next frame is safe.
+                        preview?.offer(framesWritten, image)
                         encoded.write(raw)
                         framesWritten += 1
                         if (framesWritten == 1 || framesWritten == expectedFrames || framesWritten % 5 == 0) {
                             val fraction = if (expectedFrames > 0) framesWritten.toFloat() / expectedFrames else 0f
+                            val eta = if (fraction > 0f) formatEta(remainingSeconds(fraction, startedNanos)) else "--:--"
                             onProgress(
                                 BurnProgress(
                                     fraction.coerceIn(0f, 1f),
-                                    uiText(Res.string.burn_progress, framesWritten, expectedFrames, encoder.name),
+                                    uiText(Res.string.burn_progress, framesWritten, expectedFrames, encoder.name, eta),
                                 )
                             )
                         }
                     }
                 }
             }
-            destroyQuietly(decoder)
+            if (!decoder.waitFor(30, TimeUnit.SECONDS)) {
+                destroyQuietly(decoder)
+                throw VideoBurnException(uiText(Res.string.burn_ffmpeg_timeout, tail(decoderErrors)))
+            }
+            if (decoder.exitValue() != 0) {
+                // A decoder that dies mid-file (truncated or corrupt source) must not pass for a complete burn.
+                throw VideoBurnException(
+                    if (framesWritten == 0) {
+                        uiText(Res.string.burn_ffmpeg_no_frames, tail(decoderErrors))
+                    } else {
+                        uiText(Res.string.burn_decoder_failed, framesWritten, expectedFrames, tail(decoderErrors))
+                    },
+                )
+            }
             if (!encoderProcess.waitFor(30, TimeUnit.MINUTES)) {
                 destroyQuietly(encoderProcess)
                 throw VideoBurnException(uiText(Res.string.burn_ffmpeg_timeout, tail(encoderErrors)))
@@ -236,9 +257,7 @@ class VideoBurner(
     }
 
     private fun drawOsd(
-        bgr: ByteArray,
-        width: Int,
-        height: Int,
+        image: BufferedImage,
         frame: Frame,
         font: Font,
         offsetX: Int,
@@ -246,18 +265,10 @@ class VideoBurner(
         srt: SrtFile?,
         srtOptions: SrtOptions,
         videoTimeMillis: Double,
-    ): BufferedImage {
-        val image = BufferedImage(width, height, BufferedImage.TYPE_3BYTE_BGR)
-        val raster = (image.raster.dataBuffer as DataBufferByte).data
-        if (raster.size != bgr.size) {
-            throw VideoBurnException(uiText(Res.string.burn_frame_buffer, raster.size, bgr.size))
-        }
-        System.arraycopy(bgr, 0, raster, 0, bgr.size)
+    ) {
         osdRenderer.renderInPlace(image, frame, font, offsetX, offsetY)
         val srtData = srt?.let { srtCueAt(it.cues, videoTimeMillis)?.data }
         if (srtData != null) SrtOverlay.draw(image, srtData, srtOptions)
-        System.arraycopy(raster, 0, bgr, 0, bgr.size)
-        return image
     }
 
     private fun startDecoder(input: Path, frames: Int, scaleTo: VideoSize? = null): Process {

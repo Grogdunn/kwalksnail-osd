@@ -34,7 +34,7 @@ OSD fonts are PNG atlases, the same kind that Betaflight, INAV, and similar tool
 
 English is the fallback when the language is not one of those six. The Simplified Chinese text has not been reviewed by a native speaker yet. Chinese needs a CJK system font: Windows and macOS have one; on Linux install for example `fonts-noto-cjk`.
 
-The window works in three steps: **1 · Source files**, **2 · OSD font**, **3 · Export**. Export shows the output resolution and a one-line summary of codec, encoder, and bitrate. **Show advanced options** (or **Settings → Advanced options**) opens the export mode, the OSD offset, the speed correction, the codec, the bitrate, and the encoder. The SRT controls appear when an `.srt` is open or advanced options are on.
+The window works in three steps: **1 · Source files**, **2 · OSD font**, **3 · Export**. Export shows the output resolution and a one-line summary of codec, encoder, and bitrate. A saved OSD offset other than 0, 0 is shown there too, with **Reset**; turning advanced options off goes back to a normal burn. **Show advanced options** (or **Settings → Advanced options**) opens the export mode, the OSD offset, the speed correction, the codec, the bitrate, and the encoder. The SRT controls appear when an `.srt` is open or advanced options are on.
 
 ## Fonts
 
@@ -48,7 +48,7 @@ The SNEAKY_FPV fonts are free for personal use and included with permission. The
 
 ## Burn
 
-**Burn** reads the MP4, draws the OSD on each frame at the `.osd` timestamp, and writes `{name}_with_osd.mp4`. Audio is copied when the source has any.
+**Burn** reads the MP4, draws the OSD on each frame at the `.osd` timestamp, and writes `{name}_with_osd.mp4`. Audio is copied when the source has any. The save dialog opens in the source clip's folder, and choosing the source video itself is refused. When the export ends, the full path is shown with **Open video** and **Show in folder**. Progress shows an estimated time left. If Burn is disabled, a line above it says what is missing. Opening another MP4 also loads the `.osd` and `.srt` next to it, so the previous flight's files never stay selected. Left/Right step the preview one frame, Shift+Left/Right ten frames.
 
 **Output resolution** is Original, 720p, 1080p, 1440p, or 4K. The width follows the source aspect ratio and is rounded up to an even number. Each frame is scaled first, then the OSD and the SRT line are drawn on the scaled frame, so the glyphs stay sharp. OSD-only export keeps the source size.
 
@@ -74,11 +74,11 @@ For H.264 the app prefers `libx264` when the chosen binary has it, and otherwise
 
 ## Several clips
 
-**Open folder...** lists every `.mp4` in that folder. The `.osd` and the `.srt` with the same name are attached to each clip. **Open several videos (batch)…** does the same for the files you pick, including files from more than one folder. Reorder the list, exclude a clip, or restore A→Z order. The total duration counts the clips that stay included.
+**Open folder...** lists every `.mp4` in that folder. The `.osd` and the `.srt` with the same name are attached to each clip. **Open several videos (batch)…** does the same for the files you pick, including files from more than one folder. Reorder the list, untick a clip to leave it out, or restore A→Z order. The total duration counts the ticked clips. A folder is read in the background; the first clip is previewed when it is done. A clip with no `.osd`, such as an earlier `_with_osd.mp4` output, starts unticked.
 
 **Join into one video** writes `<first>_joined.mp4`. The included clips need the same frame rate. If the sizes differ, **Adapt different resolutions** is on by default: each clip is scaled to the first included clip, keeping the aspect ratio, and the empty space is black. The OSD is drawn on that target frame. Turn the option off and Burn stays disabled until every included clip has the same size. A clip uses the global offset, or its own offset when **Own OSD offset** is checked. Audio is AAC. A clip with no audio, or with audio shorter than the picture, gets silence for the missing part.
 
-**Convert each separately** writes `<name>_with_osd.mp4` for each included clip into a folder you choose. An existing file, or another clip with the same name, is named `_2`, `_3`, and so on. A clip that fails does not stop the others. Cancel keeps the files that already finished. Different sizes and frame rates are allowed, because each file is independent.
+**Convert each separately** writes `<name>_with_osd.mp4` for each included clip into a folder you choose. An existing file, or another clip with the same name, is named `_2`, `_3`, and so on. A clip that fails does not stop the others. Cancel keeps the files that already finished, and starting the batch again into the same folder burns only the clips that are not done yet. Different sizes and frame rates are allowed, because each file is independent.
 
 ## OSD only
 

@@ -15,19 +15,24 @@ import javax.swing.JFileChooser
 import javax.swing.JLabel
 import javax.swing.JList
 import javax.swing.JPanel
+import javax.swing.JOptionPane
 import javax.swing.JScrollPane
 import javax.swing.UIManager
+import dev.grogdunn.kwalksnailosd.generated.resources.Res
+import dev.grogdunn.kwalksnailosd.generated.resources.save_replace_existing
 import kotlin.io.path.extension
 
 fun desktopFileDialog(
     title: String,
     allowedExtensions: List<String> = emptyList(),
+    initialDirectory: Path? = null,
     onCloseRequest: (result: Path?) -> Unit
 ) {
     val fileDialog = FileDialog(null as Frame?, title, FileDialog.LOAD).apply {
         if (allowedExtensions.isNotEmpty()) {
             filenameFilter = FilenameFilter { _, name -> allowedExtensions.any { name.endsWith(it, ignoreCase = true) } }
         }
+        startIn(initialDirectory)
         isVisible = true
     }
 
@@ -45,6 +50,7 @@ fun desktopFileDialog(
 fun desktopMultiFileDialog(
     title: String,
     allowedExtensions: List<String>,
+    initialDirectory: Path? = null,
     onCloseRequest: (List<Path>) -> Unit,
 ) {
     val fileDialog = FileDialog(null as Frame?, title, FileDialog.LOAD).apply {
@@ -52,6 +58,7 @@ fun desktopMultiFileDialog(
         if (allowedExtensions.isNotEmpty()) {
             filenameFilter = FilenameFilter { _, name -> allowedExtensions.any { name.endsWith(it, ignoreCase = true) } }
         }
+        startIn(initialDirectory)
         isVisible = true
     }
     onCloseRequest(fileDialog.files.map { it.toPath() })
@@ -61,9 +68,11 @@ fun desktopSaveDialog(
     suggestedName: String,
     title: String,
     defaultExtension: String? = "mp4",
+    initialDirectory: Path? = null,
     onCloseRequest: (result: Path?) -> Unit
 ) {
     val fileDialog = FileDialog(null as Frame?, title, FileDialog.SAVE).apply {
+        startIn(initialDirectory)
         file = suggestedName
         isVisible = true
     }
@@ -79,7 +88,26 @@ fun desktopSaveDialog(
         path.extension.equals(defaultExtension, ignoreCase = true) -> path
         else -> Path.of("$path.$defaultExtension")
     }
+    // The native dialog only asked about the name as typed; ffmpeg -y would overwrite the extended one silently.
+    if (resolved != path && Files.exists(resolved)) {
+        val answer = JOptionPane.showConfirmDialog(
+            null,
+            uiText(Res.string.save_replace_existing, resolved.fileName.toString()),
+            title,
+            JOptionPane.YES_NO_OPTION,
+            JOptionPane.WARNING_MESSAGE,
+        )
+        if (answer != JOptionPane.YES_OPTION) {
+            onCloseRequest(null)
+            return
+        }
+    }
     onCloseRequest(resolved)
+}
+
+/** A missing folder (e.g. the SD card was removed) leaves the platform default. */
+private fun FileDialog.startIn(folder: Path?) {
+    if (folder != null && Files.isDirectory(folder)) directory = folder.toString()
 }
 
 fun desktopPngSequenceDialog(

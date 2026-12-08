@@ -47,6 +47,7 @@ class AppSettingsStateTest {
             holder.setOsdOffset(5, -3)
             holder.setAdjustOsdPlaybackSpeed(false)
             holder.onFolderPicked(directory)
+            holder.awaitScan()
             holder.saveSettings()
         }
 
@@ -84,6 +85,7 @@ class AppSettingsStateTest {
         AppStateHolder(probeVideo = { video }).use { holder ->
             holder.applySettings(AppSettings(fontLibrary = listOf(inav, betaflight)))
             holder.onFolderPicked(directory)
+            holder.awaitScan()
 
             assertEquals(betaflight.variants[CharacterSize.SMALL], holder.state.selectedFont)
             assertEquals(20, holder.effectiveBitrateMbps())

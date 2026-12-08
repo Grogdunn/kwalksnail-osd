@@ -14,6 +14,7 @@ class OpenPathsTest {
         val folder = createTempDirectory("drop-folder")
         AppStateHolder().use { holder ->
             holder.openPaths(listOf(folder))
+            holder.awaitScan()
             assertEquals(folder, holder.state.clipList?.folder)
             assertNull(holder.state.uiError)
         }
@@ -53,6 +54,7 @@ class OpenPathsTest {
             assertNotNull(holder.state.uiError)
 
             holder.openTypedPath("\"$folder\"")
+            holder.awaitScan()
             assertEquals(folder, holder.state.clipList?.folder)
             assertNull(holder.state.uiError)
         }
@@ -63,6 +65,7 @@ class OpenPathsTest {
         val folder = createTempDirectory("crash")
         AppStateHolder().use { holder ->
             holder.openPaths(listOf(folder))
+            holder.awaitScan()
             holder.onUiException(IllegalStateException("boom"))
             assertNull(holder.state.clipList)
             assertTrue(holder.state.uiError?.contains("boom") == true)

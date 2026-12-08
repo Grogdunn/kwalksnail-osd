@@ -128,14 +128,14 @@ class AppStateHolderTest {
                 assertEquals(stray, holder.state.selectedMp4)
 
                 holder.onFolderPicked(folder)
+                holder.awaitScan()
                 assertNull(holder.state.selectedMp4)
-                assertNull(holder.state.videoInfo)
-                assertNull(holder.state.videoError)
                 assertNull(holder.state.clipFolderError)
                 assertEquals(3, holder.state.osdOffsetX)
                 assertNotNull(holder.state.font)
                 val list = requireNotNull(holder.state.clipList)
                 assertEquals(listOf("a", "b"), list.entries.map { it.info.files.baseName })
+                assertEquals(list.entries[0].id, holder.state.previewClipId, "the first previewable clip is shown")
                 assertNotNull(list.entries[0].info.osd)
                 assertNotNull(list.entries[0].info.srtError)
                 assertNull(holder.state.srt)
@@ -171,6 +171,7 @@ class AppStateHolderTest {
                 )
 
                 holder.onFolderPicked(folder)
+                holder.awaitScan()
 
                 val srt = requireNotNull(holder.state.srt)
                 assertTrue(srt.hasDebugFields)
@@ -200,6 +201,7 @@ class AppStateHolderTest {
                     writeOsd(folder.resolve("$name.osd"))
                 }
                 holder.onFolderPicked(folder)
+                holder.awaitScan()
                 val list = requireNotNull(holder.state.clipList)
                 val alpha = list.entries[0]
                 val beta = list.entries[1]
@@ -252,6 +254,7 @@ class AppStateHolderTest {
                 folder.resolve("bad.osd").writeText("x")
 
                 holder.onFolderPicked(folder)
+                holder.awaitScan()
                 val list = requireNotNull(holder.state.clipList)
                 assertFalse(holder.canStartBurn())
 
@@ -298,6 +301,7 @@ class AppStateHolderTest {
                     writeOsd(folder.resolve("$name.osd"))
                 }
                 holder.onFolderPicked(folder)
+                holder.awaitScan()
                 assertEquals("alpha_osd_png", holder.suggestedOsdExportName())
                 holder.moveClipDown(entryId(requireNotNull(holder.state.clipList), "alpha"))
                 assertEquals("beta_osd_png", holder.suggestedOsdExportName())
@@ -322,13 +326,14 @@ class AppStateHolderTest {
                 folder.resolve("tiny.mp4").writeText("x")
                 writeOsd(folder.resolve("tiny.osd"))
                 holder.onFolderPicked(folder)
+                holder.awaitScan()
                 holder.onFontFilePickerClosed(fontResource("font_36x13878.png"))
                 holder.parseSelectedFont()
                 holder.setOsdExportMode(OsdExportMode.PngSequence)
                 assertTrue(holder.canStartOsdExport())
                 holder.startOsdExport(directory.resolve("out"))
                 assertFalse(holder.state.isBurning)
-                assertTrue(holder.state.burnError?.contains(Long.MAX_VALUE.toString()) == true)
+                assertTrue(holder.state.burnError?.contains("TB") == true, holder.state.burnError)
             } finally {
                 holder.close()
                 directory.toFile().deleteRecursively()
@@ -349,6 +354,7 @@ class AppStateHolderTest {
                     writeOsd(folder.resolve("$name.osd"))
                 }
                 holder.onFilesPicked(listOf(folder.resolve("c.mp4"), folder.resolve("a.mp4")))
+                holder.awaitScan()
                 val list = requireNotNull(holder.state.clipList)
                 assertTrue(holder.state.batchMode)
                 assertEquals(listOf("a", "c"), list.entries.map { it.info.files.baseName })
@@ -379,6 +385,7 @@ class AppStateHolderTest {
                     writeOsd(folder.resolve("$name.osd"))
                 }
                 holder.onFolderPicked(folder)
+                holder.awaitScan()
                 holder.onFontFilePickerClosed(fontResource("font_36x13878.png"))
                 holder.parseSelectedFont()
                 assertFalse(holder.state.batchMode)
@@ -405,6 +412,7 @@ class AppStateHolderTest {
                     writeOsd(folder.resolve("$clip.osd"))
                 }
                 holder.onFolderPicked(folder)
+                holder.awaitScan()
                 holder.onFontFilePickerClosed(fontResource("font_36x13878.png"))
                 holder.parseSelectedFont()
             }
@@ -451,6 +459,7 @@ class AppStateHolderTest {
                 writeOsd(folder.resolve("$name.osd"))
             }
             holder.onFilesPicked(listOf(folder.resolve("a.mp4"), folder.resolve("b.mp4"), folder.resolve("c.mp4")))
+            holder.awaitScan()
             holder.onFontFilePickerClosed(fontResource("font_36x13878.png"))
             runBlocking { holder.parseSelectedFont() }
             val out = directory.resolve("out")
@@ -504,6 +513,7 @@ class AppStateHolderTest {
                 writeOsd(folder.resolve("$name.osd"))
             }
             holder.onFilesPicked(listOf(folder.resolve("a.mp4"), folder.resolve("b.mp4")))
+            holder.awaitScan()
             holder.onFontFilePickerClosed(fontResource("font_36x13878.png"))
             runBlocking { holder.parseSelectedFont() }
             holder.startBatchBurn(Files.createDirectories(directory.resolve("out")))
@@ -543,6 +553,7 @@ class AppStateHolderTest {
             writeOsd(folder.resolve("a.osd"))
             writeOsd(folder.resolve("c.osd"))
             holder.onFilesPicked(listOf(folder.resolve("a.mp4"), folder.resolve("b.mp4"), folder.resolve("c.mp4")))
+            holder.awaitScan()
             holder.onFontFilePickerClosed(fontResource("font_36x13878.png"))
             runBlocking { holder.parseSelectedFont() }
             holder.startBatchBurn(directory.resolve("out"))
@@ -567,6 +578,7 @@ class AppStateHolderTest {
                 folder.resolve("a.mp4").writeText("x")
                 writeOsd(folder.resolve("a.osd"))
                 holder.onFolderPicked(folder)
+                holder.awaitScan()
                 holder.onFontFilePickerClosed(fontResource("font_36x13878.png"))
                 holder.parseSelectedFont()
                 holder.setOsdExportMode(OsdExportMode.ChromaKey)
@@ -593,8 +605,10 @@ class AppStateHolderTest {
                     writeOsd(folder.resolve("$name.osd"))
                 }
                 holder.onFilesPicked(listOf(folder.resolve("a.mp4")))
+                holder.awaitScan()
                 assertTrue(holder.state.batchMode)
                 holder.onFolderPicked(folder)
+                holder.awaitScan()
                 assertFalse(holder.state.batchMode)
                 assertEquals(listOf("a", "b"), requireNotNull(holder.state.clipList).entries.map { it.info.files.baseName })
                 assertEquals(emptyMap(), holder.state.batchJobs)
@@ -616,6 +630,7 @@ class AppStateHolderTest {
                 folder.resolve("a.mp4").writeText("x")
                 writeOsd(folder.resolve("a.osd"))
                 holder.onFolderPicked(folder)
+                holder.awaitScan()
                 holder.setOsdOffset(3, 4)
                 val id = entryId(requireNotNull(holder.state.clipList), "a")
                 holder.enableClipOffset(id, true)
@@ -644,6 +659,7 @@ class AppStateHolderTest {
                 folder.resolve("a.mp4").writeText("x")
                 writeOsd(folder.resolve("a.osd"))
                 holder.onFolderPicked(folder)
+                holder.awaitScan()
                 assertFalse(holder.canEditBurnOptions())
                 holder.onFontFilePickerClosed(fontResource("font_36x13878.png"))
                 holder.parseSelectedFont()
@@ -666,6 +682,7 @@ class AppStateHolderTest {
                 folder.resolve("a.mp4").writeText("x")
                 writeOsd(folder.resolve("a.osd"))
                 holder.onFolderPicked(folder)
+                holder.awaitScan()
                 holder.onFontFilePickerClosed(fontResource("font_36x13878.png"))
                 holder.parseSelectedFont()
                 val options = holder.state.srtOptions
@@ -677,7 +694,8 @@ class AppStateHolderTest {
                 assertNull(holder.state.selectedMp4)
                 assertEquals(options, holder.state.srtOptions)
                 holder.onFolderPicked(folder)
-                assertNull(holder.state.previewClipId)
+                holder.awaitScan()
+                assertEquals(entry.id, holder.state.previewClipId, "a new folder previews its first clip again")
             } finally {
                 holder.close()
                 directory.toFile().deleteRecursively()
@@ -706,6 +724,7 @@ class AppStateHolderTest {
                 writeOsd(folder.resolve("$name.osd"))
             }
             holder.onFilesPicked(listOf(folder.resolve("a.mp4"), folder.resolve("b.mp4")))
+            holder.awaitScan()
             holder.onFontFilePickerClosed(fontResource("font_36x13878.png"))
             runBlocking { holder.parseSelectedFont() }
             holder.setOsdOffset(3, 4)
@@ -773,6 +792,100 @@ class AppStateHolderTest {
         }
     }
 
+    @Test
+    fun openingTheNextVideoTakesItsOwnOsdAndDropsTheOldSrt() {
+        val directory = createTempDirectory("next-video")
+        AppStateHolder().use { holder ->
+            for (name in listOf("a.mp4", "a.osd", "a.srt", "b.mp4", "b.osd")) directory.resolve(name).writeText("x")
+            holder.onFilePickerClosed(directory.resolve("a.mp4"))
+            assertEquals(directory.resolve("a.osd"), holder.state.selectedOsd)
+            assertEquals(directory.resolve("a.srt"), holder.state.selectedSrt)
+
+            holder.onFilePickerClosed(directory.resolve("b.mp4"))
+            assertEquals(directory.resolve("b.osd"), holder.state.selectedOsd)
+            assertNull(holder.state.selectedSrt, "flight a's telemetry must not stay on flight b")
+
+            holder.onFilePickerClosed(directory.resolve("a.mp4"))
+            holder.onFilePickerClosed(directory.resolve("b.osd"))
+            assertEquals(directory.resolve("b.mp4"), holder.state.selectedMp4)
+            assertNull(holder.state.selectedSrt, "picking b's OSD brings in b's video, so a's SRT goes too")
+        }
+        directory.toFile().deleteRecursively()
+    }
+
+    @Test
+    fun retryingACancelledBatchBurnsOnlyTheClipsNotDoneYet() {
+        retryCancelledBatch(beforeRetry = {}) { holder, runs, out ->
+            assertEquals(listOf("b.mp4"), runs.last(), "the clip already burned is not burned again")
+            val list = requireNotNull(holder.state.clipList)
+            assertTrue(holder.state.batchJobs.getValue(entryId(list, "a")) is BatchJobState.Done)
+            assertTrue(holder.state.batchJobs.getValue(entryId(list, "b")) is BatchJobState.Done)
+            assertFalse(Files.exists(out.resolve("a_with_osd_2.mp4")))
+        }
+    }
+
+    @Test
+    fun retryingABatchAfterChangingSettingsBurnsEveryClipAgain() {
+        retryCancelledBatch(beforeRetry = { it.setBurnBitrateAuto(!it.state.burnBitrateAuto) }) { _, runs, _ ->
+            assertEquals(listOf("a.mp4", "b.mp4"), runs.last(), "a clip burned with old settings must not be mixed in")
+        }
+    }
+
+    private fun retryCancelledBatch(
+        beforeRetry: (AppStateHolder) -> Unit,
+        verify: (AppStateHolder, List<List<String>>, Path) -> Unit,
+    ) {
+        val directory = createTempDirectory("batch-retry")
+        val runs = mutableListOf<List<String>>()
+        var cancelAfterFirst = true
+        val holder = AppStateHolder(
+            probeVideo = { clipVideo() },
+            batchBurnerFactory = {
+                val seen = mutableListOf<String>()
+                runs += seen
+                BatchBurner { job, _, _, _, _, _, isCancelled ->
+                    if (cancelAfterFirst && seen.isNotEmpty()) {
+                        SwingUtilities.invokeAndWait { holderRef!!.cancelBurn() }
+                        while (!isCancelled()) Thread.sleep(5)
+                        throw kotlinx.coroutines.CancellationException("cancelled")
+                    }
+                    seen += job.video.fileName.toString()
+                    Files.writeString(job.output, "done")
+                    BurnResult(job.output, "fake", hardware = false, framesWritten = 1, usedSoftwareFallback = false)
+                }
+            },
+        )
+        holderRef = holder
+        try {
+            val folder = Files.createDirectories(directory.resolve("clips"))
+            for (name in listOf("a", "b")) {
+                folder.resolve("$name.mp4").writeText("x")
+                writeOsd(folder.resolve("$name.osd"))
+            }
+            holder.onFilesPicked(listOf(folder.resolve("a.mp4"), folder.resolve("b.mp4")))
+            holder.awaitScan()
+            holder.onFontFilePickerClosed(fontResource("font_36x13878.png"))
+            runBlocking { holder.parseSelectedFont() }
+            val out = Files.createDirectories(directory.resolve("out"))
+            holder.startBatchBurn(out)
+            awaitNotBurning(holder)
+            // let the cancelled run publish its summary before retrying
+            SwingUtilities.invokeAndWait {}
+            assertEquals(listOf("a.mp4"), runs.single())
+
+            cancelAfterFirst = false
+            beforeRetry(holder)
+            holder.startBatchBurn(out)
+            awaitNotBurning(holder)
+
+            verify(holder, runs, out)
+        } finally {
+            holderRef = null
+            holder.close()
+            directory.toFile().deleteRecursively()
+        }
+    }
+
     private fun awaitNotBurning(holder: AppStateHolder) {
         val deadline = System.nanoTime() + 10_000_000_000L
         while (System.nanoTime() < deadline) {
@@ -815,4 +928,16 @@ class AppStateHolderTest {
         val resource = requireNotNull(javaClass.getResource("/fonts/$name")) { "Missing test font $name" }
         return Path.of(resource.toURI())
     }
+}
+
+/** Folder and multi-file picks scan in the background; waits until the result is applied. */
+internal fun AppStateHolder.awaitScan() {
+    val deadline = System.nanoTime() + 10_000_000_000L
+    while (System.nanoTime() < deadline) {
+        var scanning = true
+        SwingUtilities.invokeAndWait { scanning = state.isScanningClips }
+        if (!scanning) return
+        Thread.sleep(10)
+    }
+    error("timed out waiting for the clip scan")
 }

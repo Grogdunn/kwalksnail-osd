@@ -79,6 +79,7 @@ class FontPackImporter(private val fontParser: FontParser = FontParser()) {
             ZipInputStream(Files.newInputStream(zip)).use { input ->
                 var entry = input.nextEntry
                 var extracted = 0
+                var extractedBytes = 0L
                 while (entry != null) {
                     val target = temporary.resolve(entry.name).normalize()
                     val wanted = !entry.isDirectory && target.startsWith(temporary) &&
@@ -86,7 +87,8 @@ class FontPackImporter(private val fontParser: FontParser = FontParser()) {
                     if (wanted) {
                         if (++extracted > MAX_ZIP_FILES) throw FontPackException(zip.toString())
                         Files.createDirectories(target.parent)
-                        Files.copy(input, target, StandardCopyOption.REPLACE_EXISTING)
+                        extractedBytes += copyBounded(input, target, zip)
+                        if (extractedBytes > MAX_ZIP_TOTAL_BYTES) throw FontPackException(zip.toString())
                     }
                     entry = input.nextEntry
                 }
@@ -99,10 +101,28 @@ class FontPackImporter(private val fontParser: FontParser = FontParser()) {
         }
     }
 
+    /** entry.size can be -1 or lie, so the bytes are counted while copying. */
+    private fun copyBounded(input: ZipInputStream, target: Path, zip: Path): Long {
+        var total = 0L
+        Files.newOutputStream(target).use { output ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                total += read
+                if (total > MAX_ZIP_ENTRY_BYTES) throw FontPackException(zip.toString())
+                output.write(buffer, 0, read)
+            }
+        }
+        return total
+    }
+
     private companion object {
         const val INI_NAME = "font_update.ini"
         const val MAX_DEPTH = 6
         const val MAX_ZIP_FILES = 2000
+        const val MAX_ZIP_ENTRY_BYTES = 64L * 1024 * 1024
+        const val MAX_ZIP_TOTAL_BYTES = 512L * 1024 * 1024
     }
 }
 

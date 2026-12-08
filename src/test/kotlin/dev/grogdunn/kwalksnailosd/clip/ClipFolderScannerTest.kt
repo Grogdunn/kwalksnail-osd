@@ -1,6 +1,9 @@
 package dev.grogdunn.kwalksnailosd.clip
 
 import dev.grogdunn.kwalksnailosd.displayName
+import dev.grogdunn.kwalksnailosd.generated.resources.Res
+import dev.grogdunn.kwalksnailosd.generated.resources.error_video_unreadable
+import dev.grogdunn.kwalksnailosd.uiText
 import dev.grogdunn.kwalksnailosd.video.VideoInfo
 import java.nio.file.FileSystems
 import java.nio.file.Files
@@ -16,6 +19,24 @@ import kotlin.test.assertTrue
 
 class ClipFolderScannerTest {
     private val scanner = ClipFolderScanner()
+    private val unreadable = uiText(Res.string.error_video_unreadable)
+
+    @Test
+    fun clipsWithoutOsdStartExcludedSoEarlierOutputsDoNotBlockJoin() {
+        val directory = createTempDirectory("clips-outputs")
+        try {
+            directory.resolve("A.mp4").writeText("x")
+            directory.resolve("A.osd").writeText("x")
+            directory.resolve("A_with_osd.mp4").writeText("x")
+
+            val list = scanner.scan(directory) { info() }
+
+            assertEquals(listOf("A", "A_with_osd"), list.entries.map { it.info.files.baseName })
+            assertEquals(listOf(false, true), list.entries.map { it.excluded })
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
 
     @Test
     fun groupsByBaseNameWithCaseInsensitiveExtensionsAndLexOrder() {
@@ -98,7 +119,7 @@ class ClipFolderScannerTest {
             val alpha = list.entries[0]
             val beta = list.entries[1]
             assertNull(alpha.info.videoInfo)
-            assertEquals("cannot read", alpha.info.probeError)
+            assertEquals(unreadable, alpha.info.probeError)
             assertEquals(59.94, beta.info.videoInfo?.frameRate)
             assertNull(beta.info.probeError)
         } finally {
@@ -114,7 +135,7 @@ class ClipFolderScannerTest {
             val list = scanner.scan(directory) { throw IllegalStateException() }
             val entry = list.entries.single()
             assertNull(entry.info.videoInfo)
-            assertEquals("unreadable", entry.info.probeError)
+            assertEquals(unreadable, entry.info.probeError)
         } finally {
             directory.toFile().deleteRecursively()
         }
@@ -180,7 +201,7 @@ class ClipFolderScannerTest {
             assertEquals(srt, byVideo.getValue(srtOnly).info.files.srt)
             assertNull(byVideo.getValue(sameName).info.files.srt)
             assertNull(byVideo.getValue(upper).info.videoInfo)
-            assertEquals("cannot read", byVideo.getValue(upper).info.probeError)
+            assertEquals(unreadable, byVideo.getValue(upper).info.probeError)
             assertEquals(info().frameRate, byVideo.getValue(lower).info.videoInfo?.frameRate)
 
             val empty = scanner.scanFiles(emptyList()) { error("probe should not run") }

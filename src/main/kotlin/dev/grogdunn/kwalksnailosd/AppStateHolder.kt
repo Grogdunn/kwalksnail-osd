@@ -11,6 +11,8 @@ import dev.grogdunn.kwalksnailosd.clip.BatchJobState
 import dev.grogdunn.kwalksnailosd.clip.BatchSummary
 import dev.grogdunn.kwalksnailosd.clip.ClipEntry
 import dev.grogdunn.kwalksnailosd.clip.batchOutputPaths
+import dev.grogdunn.kwalksnailosd.clip.formatEta
+import dev.grogdunn.kwalksnailosd.clip.remainingSeconds
 import dev.grogdunn.kwalksnailosd.clip.ClipFolderScanner
 import dev.grogdunn.kwalksnailosd.clip.ClipInfo
 import dev.grogdunn.kwalksnailosd.clip.ClipList
@@ -24,6 +26,7 @@ import dev.grogdunn.kwalksnailosd.generated.resources.burn_cancelled
 import dev.grogdunn.kwalksnailosd.generated.resources.burn_failed
 import dev.grogdunn.kwalksnailosd.generated.resources.burn_multiclip_no_osd
 import dev.grogdunn.kwalksnailosd.generated.resources.burn_saved
+import dev.grogdunn.kwalksnailosd.generated.resources.burn_same_file
 import dev.grogdunn.kwalksnailosd.generated.resources.burn_saved_software_fallback
 import dev.grogdunn.kwalksnailosd.generated.resources.burn_starting
 import dev.grogdunn.kwalksnailosd.generated.resources.error_font_unreadable
@@ -93,7 +96,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.awt.Color
 import java.awt.image.BufferedImage
 import java.nio.file.Files
@@ -157,6 +162,9 @@ data class AppUiState(
     val autoFont: FontPick? = null,
     val fontLibraryNote: String? = null,
     val lastFolder: Path? = null,
+    val isScanningClips: Boolean = false,
+    /** The file (or PNG folder) the last successful single burn or export wrote. */
+    val lastOutput: Path? = null,
 ) {
     /** What the UI keys the font parse on: it changes every time [font] is cleared for [selectedFont] to be read. */
     val fontLoadKey: Pair<Path, Int>? get() = selectedFont?.let { it to fontLoadSerial }
@@ -184,6 +192,11 @@ class AppStateHolder(
     private var burnJob: Job? = null
     private var burnGeneration = 0
     private var encoderProbeGeneration = 0
+    private var scanGeneration = 0
+    private var batchStartedNanos = 0L
+    /** Settings and per-clip offsets the Done rows in [AppUiState.batchJobs] were burned with. */
+    private var batchRunSettings: Any? = null
+    private var batchRunOffsets: Map<String, OsdOffset?> = emptyMap()
     private val videoBurners = mutableMapOf<VideoCodec, VideoBurner>()
     private val loadedBundledFonts: List<LibraryFont>
 
@@ -243,7 +256,9 @@ class AppStateHolder(
     }
 
     fun setAdvancedMode(enabled: Boolean) {
-        state = state.copy(advancedMode = enabled)
+        if (state.isBurning) return
+        // Simple mode has no export-mode picker, so leaving advanced falls back to a plain burn.
+        state = state.copy(advancedMode = enabled, osdExportMode = if (enabled) state.osdExportMode else null)
     }
 
     fun setOutputResolution(resolution: OutputResolution) {
@@ -341,20 +356,29 @@ class AppStateHolder(
     }
 
     fun onFilePickerClosed(path: Path?) {
-        if (path == null) return
+        if (path == null || state.isBurning) return
+        scanGeneration += 1 // a folder scan still running must not replace this pick
         path.parent?.let { state = state.copy(lastFolder = it) }
 
         val relatedFiles = lookupFiles(path)
-        val selectedOsd = if (path.extension.equals("osd", ignoreCase = true)) path else state.selectedOsd ?: relatedFiles.osdPath
-        val osdChanged = selectedOsd != state.selectedOsd
-        val selectedMp4 = if (path.extension.equals("mp4", ignoreCase = true)) path else state.selectedMp4 ?: relatedFiles.mp4Path
+        val isMp4 = path.extension.equals("mp4", ignoreCase = true)
+        // The picked file's siblings win, so the next flight never keeps the previous flight's OSD/SRT.
+        // A hand-picked OSD/SRT without a sibling is kept, unless a different video replaces the old one.
+        val selectedMp4 = if (isMp4) path else relatedFiles.mp4Path ?: state.selectedMp4
         val mp4Changed = selectedMp4 != state.selectedMp4
-        val selectedSrt = if (path.extension.equals("srt", ignoreCase = true)) path else state.selectedSrt ?: relatedFiles.srtPath
+        // Whichever file was picked: a new video (also via an OSD/SRT's sibling MP4) drops the old flight's files.
+        val keepPrevious = state.selectedMp4 == null || !mp4Changed
+        val selectedOsd = if (path.extension.equals("osd", ignoreCase = true)) path
+            else relatedFiles.osdPath ?: state.selectedOsd.takeIf { keepPrevious }
+        val osdChanged = selectedOsd != state.selectedOsd
+        val selectedSrt = if (path.extension.equals("srt", ignoreCase = true)) path
+            else relatedFiles.srtPath ?: state.selectedSrt.takeIf { keepPrevious }
         val srtChanged = selectedSrt != state.selectedSrt
         state = state.copy(
             clipList = null,
             previewClipId = null,
             clipFolderError = null,
+            isScanningClips = false,
             batchMode = false,
             batchJobs = emptyMap(),
             selectedMp4 = selectedMp4,
@@ -375,49 +399,54 @@ class AppStateHolder(
     }
 
     fun onFolderPicked(path: Path?) {
-        if (path == null) return
-        state = state.copy(lastFolder = path)
-        try {
-            applyScannedClipList(clipScanner.scan(path, probeVideo), batchMode = false)
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: Exception) {
-            logger.error(exception) { "Failed to scan clip folder $path" }
-            state = state.copy(
-                clipList = null,
-                previewClipId = null,
-                clipFolderError = exception.message ?: uiText(Res.string.error_video_unreadable),
-                batchMode = false,
-                batchJobs = emptyMap(),
-                uiError = null,
-            )
-        }
+        if (path == null || state.isBurning) return
+        state = state.copy(lastFolder = path, uiError = null)
+        scanClips(batchMode = false) { clipScanner.scan(path, probeVideo) }
     }
 
     fun onFilesPicked(paths: List<Path>) {
-        if (paths.isEmpty()) return
+        if (paths.isEmpty() || state.isBurning) return
         paths.first().parent?.let { state = state.copy(lastFolder = it) }
-        try {
-            applyScannedClipList(clipScanner.scanFiles(paths, probeVideo), batchMode = true)
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: Exception) {
-            logger.error(exception) { "Failed to scan selected clips" }
-            state = state.copy(
-                clipList = null,
-                previewClipId = null,
-                clipFolderError = exception.message ?: uiText(Res.string.error_video_unreadable),
-                batchMode = false,
-                batchJobs = emptyMap(),
-                uiError = null,
-            )
+        state = state.copy(uiError = null)
+        scanClips(batchMode = true) { clipScanner.scanFiles(paths, probeVideo) }
+    }
+
+    /** Probes and parses every clip off the UI thread; only the latest scan is applied. */
+    private fun scanClips(batchMode: Boolean, scan: () -> ClipList) {
+        val generation = ++scanGeneration
+        state = state.copy(isScanningClips = true)
+        scope.launch {
+            try {
+                val enriched = withContext(Dispatchers.IO) {
+                    val scanned = scan()
+                    scanned.copy(entries = scanned.entries.map { it.copy(info = parseCompanions(it.info)) })
+                }
+                SwingUtilities.invokeLater {
+                    if (generation == scanGeneration) applyScannedClipList(enriched, batchMode)
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                logger.error(exception) { "Failed to scan clips" }
+                SwingUtilities.invokeLater {
+                    if (generation != scanGeneration) return@invokeLater
+                    state = state.copy(
+                        clipList = null,
+                        previewClipId = null,
+                        clipFolderError = uiText(Res.string.error_video_unreadable),
+                        batchMode = false,
+                        batchJobs = emptyMap(),
+                    )
+                }
+            } finally {
+                SwingUtilities.invokeLater {
+                    if (generation == scanGeneration) state = state.copy(isScanningClips = false)
+                }
+            }
         }
     }
 
-    private fun applyScannedClipList(scanned: ClipList, batchMode: Boolean) {
-        val enriched = scanned.copy(entries = scanned.entries.map { entry ->
-            entry.copy(info = parseCompanions(entry.info))
-        })
+    private fun applyScannedClipList(enriched: ClipList, batchMode: Boolean) {
         val representative = representativeSrt(enriched)
         state = state.copy(
             clipList = enriched,
@@ -439,9 +468,10 @@ class AppStateHolder(
             srtError = null,
             batchMode = batchMode,
             batchJobs = emptyMap(),
-            uiError = null,
         )
         refreshFontSelection()
+        // Show a frame straight away instead of asking for files that are already loaded.
+        enriched.included().firstOrNull { it.info.videoInfo != null && it.info.osd != null }?.let { previewClip(it.id) }
     }
 
     fun openPaths(paths: List<Path>) {
@@ -480,6 +510,7 @@ class AppStateHolder(
             burnGeneration += 1
             burnJob?.cancel()
         }
+        scanGeneration += 1
         val detail = throwable.message?.takeIf { it.isNotBlank() } ?: throwable.javaClass.simpleName
         val settings = currentSettings()
         state = AppUiState(uiError = uiText(Res.string.status_ui_error, detail), fontLoadSerial = state.fontLoadSerial + 1)
@@ -506,7 +537,7 @@ class AppStateHolder(
         }
 
     fun onFontFilePickerClosed(path: Path?) {
-        if (path == null) return
+        if (path == null || state.isBurning) return
 
         state = state.copy(
             fontChoice = FontChoice.File(path),
@@ -557,7 +588,7 @@ class AppStateHolder(
             throw exception
         } catch (exception: Exception) {
             logger.error(exception) { "Failed to read video $mp4" }
-            state = state.copy(videoInfo = null, videoError = exception.message ?: uiText(Res.string.error_video_unreadable))
+            state = state.copy(videoInfo = null, videoError = uiText(Res.string.error_video_unreadable))
         }
     }
 
@@ -729,7 +760,7 @@ class AppStateHolder(
     fun restoreClipOrder() = updateClipList { it.restoredAz() }
 
     fun canStartOsdExport(): Boolean {
-        if (state.isBurning || state.osdExportMode == null || state.font == null) return false
+        if (state.isBurning || state.isScanningClips || state.osdExportMode == null || state.font == null) return false
         if (state.clipList != null && state.batchMode) return false
         return osdExportSource() != null
     }
@@ -775,7 +806,7 @@ class AppStateHolder(
     }
 
     fun canStartBurn(): Boolean {
-        if (state.isBurning) return false
+        if (state.isBurning || state.isScanningClips) return false
         val list = state.clipList
         if (list != null && state.batchMode) return canStartBatch()
         if (list != null) {
@@ -908,7 +939,7 @@ class AppStateHolder(
         val srt = state.srt
         val srtOptions = state.srtOptions
         val generation = ++burnGeneration
-        state = state.copy(isBurning = true, burnProgress = 0f, burnMessage = uiText(Res.string.burn_starting), burnError = null)
+        state = state.copy(isBurning = true, burnProgress = 0f, burnMessage = uiText(Res.string.burn_starting), burnError = null, lastOutput = null)
         burnJob = scope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
@@ -930,15 +961,16 @@ class AppStateHolder(
                 SwingUtilities.invokeLater {
                     if (generation != burnGeneration) return@invokeLater
                     val saved = if (result.usedSoftwareFallback) {
-                        uiText(Res.string.burn_saved_software_fallback, result.output.fileName, result.encoderName)
+                        uiText(Res.string.burn_saved_software_fallback, result.output.toString(), result.encoderName)
                     } else {
-                        uiText(Res.string.burn_saved, result.output.fileName, result.encoderName)
+                        uiText(Res.string.burn_saved, result.output.toString(), result.encoderName)
                     }
                     state = state.copy(
                         isBurning = false,
                         burnProgress = 1f,
                         burnMessage = saved,
                         burnError = null,
+                        lastOutput = result.output,
                     )
                 }
             } catch (cancelled: CancellationException) {
@@ -952,7 +984,7 @@ class AppStateHolder(
                     if (generation != burnGeneration) return@invokeLater
                     state = state.copy(
                         isBurning = false,
-                        burnError = failure.message ?: uiText(Res.string.burn_failed),
+                        burnError = (failure as? VideoBurnException)?.message ?: uiText(Res.string.burn_failed),
                         burnMessage = null,
                     )
                 }
@@ -965,8 +997,6 @@ class AppStateHolder(
         val list = state.clipList ?: return
         val font = state.font ?: return
         val included = list.included()
-        val outputs = batchOutputPaths(included.map { it.info.files.video }, outputDir)
-        val jobs = included.mapIndexed { index, entry -> batchJob(entry, outputs[index]) }
         val settings = BurnSettings(
             codec = state.burnCodec,
             bitrateMbps = state.burnBitrateMbps,
@@ -978,13 +1008,30 @@ class AppStateHolder(
             bitrateAuto = state.burnBitrateAuto,
         )
         val srtOptions = state.srtOptions
+        val runSettings = listOf(settings, font.filePath, font.characterSize, font.fontType, srtOptions)
+        val sameSettings = runSettings == batchRunSettings
+        // A retry after a cancel or failure skips clips already burned into this folder with the same settings.
+        val kept = state.batchJobs.filter { (id, job) ->
+            val entry = included.firstOrNull { it.id == id }
+            sameSettings && entry != null && batchRunOffsets[id] == entry.offset &&
+                job is BatchJobState.Done && job.result.output.parent == outputDir && Files.exists(job.result.output)
+        }
+        // Everything already done means a deliberate re-run: burn it all again.
+        val todo = if (kept.size == included.size) included else included.filter { it.id !in kept }
+        val keep = if (todo === included) emptyMap() else kept
+        batchRunSettings = runSettings
+        batchRunOffsets = batchRunOffsets.filterKeys { it in keep } + todo.associate { it.id to it.offset }
+        val outputs = batchOutputPaths(todo.map { it.info.files.video }, outputDir)
+        val jobs = todo.mapIndexed { index, entry -> batchJob(entry, outputs[index]) }
         val generation = ++burnGeneration
+        batchStartedNanos = System.nanoTime()
         state = state.copy(
             isBurning = true,
             burnProgress = 0f,
             burnMessage = uiText(Res.string.burn_starting),
             burnError = null,
-            batchJobs = emptyMap(),
+            batchJobs = keep,
+            lastOutput = null,
         )
         val burner = batchBurnerFactory(settings.codec)
         burnJob = scope.launch {
@@ -1043,7 +1090,7 @@ class AppStateHolder(
                 if (!canApplyBatchResult(generation)) return@invokeLater
                 state = state.copy(
                     isBurning = false,
-                    burnError = failure.message ?: uiText(Res.string.burn_failed),
+                    burnError = (failure as? VideoBurnException)?.message ?: uiText(Res.string.burn_failed),
                     burnMessage = null,
                 )
             }
@@ -1052,6 +1099,10 @@ class AppStateHolder(
 
     private fun startFolderBurn(output: Path) {
         if (state.isBurning) return
+        if (isSourceFile(output)) {
+            state = state.copy(burnError = uiText(Res.string.burn_same_file), burnMessage = null)
+            return
+        }
         val list = state.clipList ?: return
         val font = state.font ?: return
         val settings = BurnSettings(
@@ -1068,7 +1119,7 @@ class AppStateHolder(
             state.outputResolution.targetSize(join.width, join.height) ?: join
         }
         val generation = ++burnGeneration
-        state = state.copy(isBurning = true, burnProgress = 0f, burnMessage = uiText(Res.string.burn_starting), burnError = null)
+        state = state.copy(isBurning = true, burnProgress = 0f, burnMessage = uiText(Res.string.burn_starting), burnError = null, lastOutput = null)
         burnJob = scope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
@@ -1105,15 +1156,16 @@ class AppStateHolder(
                 SwingUtilities.invokeLater {
                     if (generation != burnGeneration) return@invokeLater
                     val saved = if (result.usedSoftwareFallback) {
-                        uiText(Res.string.burn_saved_software_fallback, result.output.fileName, result.encoderName)
+                        uiText(Res.string.burn_saved_software_fallback, result.output.toString(), result.encoderName)
                     } else {
-                        uiText(Res.string.burn_saved, result.output.fileName, result.encoderName)
+                        uiText(Res.string.burn_saved, result.output.toString(), result.encoderName)
                     }
                     state = state.copy(
                         isBurning = false,
                         burnProgress = 1f,
                         burnMessage = saved,
                         burnError = null,
+                        lastOutput = result.output,
                     )
                 }
             } catch (cancelled: CancellationException) {
@@ -1127,7 +1179,7 @@ class AppStateHolder(
                     if (generation != burnGeneration) return@invokeLater
                     state = state.copy(
                         isBurning = false,
-                        burnError = failure.message ?: uiText(Res.string.burn_failed),
+                        burnError = (failure as? VideoBurnException)?.message ?: uiText(Res.string.burn_failed),
                         burnMessage = null,
                     )
                 }
@@ -1140,6 +1192,10 @@ class AppStateHolder(
         val mode = state.osdExportMode ?: return
         val source = osdExportSource() ?: return
         val font = state.font ?: return
+        if (mode != OsdExportMode.PngSequence && isSourceFile(output)) {
+            state = state.copy(burnError = uiText(Res.string.burn_same_file), burnMessage = null)
+            return
+        }
         if (mode == OsdExportMode.PngSequence) {
             val space = pngDiskSpace(output, pngRequiredBytes(source.videoInfo))
             if (!space.enough) {
@@ -1149,8 +1205,8 @@ class AppStateHolder(
                     burnMessage = null,
                     burnError = uiText(
                         Res.string.osd_export_png_no_space,
-                        space.requiredBytes.toString(),
-                        space.availableBytes.toString(),
+                        formatByteSize(space.requiredBytes),
+                        formatByteSize(space.availableBytes),
                     ),
                 )
                 return
@@ -1176,7 +1232,7 @@ class AppStateHolder(
         val videoInfo = source.videoInfo
         val osd = source.osd
         val generation = ++burnGeneration
-        state = state.copy(isBurning = true, burnProgress = 0f, burnMessage = uiText(Res.string.burn_starting), burnError = null)
+        state = state.copy(isBurning = true, burnProgress = 0f, burnMessage = uiText(Res.string.burn_starting), burnError = null, lastOutput = null)
         burnJob = scope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
@@ -1197,15 +1253,16 @@ class AppStateHolder(
                 SwingUtilities.invokeLater {
                     if (generation != burnGeneration) return@invokeLater
                     val saved = if (result.usedSoftwareFallback) {
-                        uiText(Res.string.burn_saved_software_fallback, result.output.fileName, result.encoderName)
+                        uiText(Res.string.burn_saved_software_fallback, result.output.toString(), result.encoderName)
                     } else {
-                        uiText(Res.string.burn_saved, result.output.fileName, result.encoderName)
+                        uiText(Res.string.burn_saved, result.output.toString(), result.encoderName)
                     }
                     state = state.copy(
                         isBurning = false,
                         burnProgress = 1f,
                         burnMessage = saved,
                         burnError = null,
+                        lastOutput = result.output,
                     )
                 }
             } catch (cancelled: CancellationException) {
@@ -1219,12 +1276,19 @@ class AppStateHolder(
                     if (generation != burnGeneration) return@invokeLater
                     state = state.copy(
                         isBurning = false,
-                        burnError = failure.message ?: uiText(Res.string.burn_failed),
+                        burnError = (failure as? VideoBurnException)?.message ?: uiText(Res.string.burn_failed),
                         burnMessage = null,
                     )
                 }
             }
         }
+    }
+
+    /** Same normalize() comparison as VideoBurner.validate: ffmpeg -y would truncate the clip it is still reading. */
+    private fun isSourceFile(output: Path): Boolean {
+        val target = output.toAbsolutePath().normalize()
+        val sources = listOfNotNull(state.selectedMp4) + (state.clipList?.entries?.map { it.info.files.video } ?: emptyList())
+        return sources.any { it.toAbsolutePath().normalize() == target }
     }
 
     fun cancelBurn() {
@@ -1279,10 +1343,13 @@ class AppStateHolder(
             val index = jobs.indexOfFirst { it.id == id }
             if (index < 0) return@invokeLater
             val updated = state.batchJobs + (id to jobState)
-            val finished = updated.values.count {
-                it is BatchJobState.Done || it is BatchJobState.Failed || it is BatchJobState.Cancelled
+            // Only this run's jobs: rows kept Done from an earlier run must not push progress past 100%.
+            val finished = jobs.count { job ->
+                updated[job.id].let { it is BatchJobState.Done || it is BatchJobState.Failed || it is BatchJobState.Cancelled }
             }
             val running = (jobState as? BatchJobState.Running)?.fraction ?: 0f
+            val fraction = (finished + running) / jobs.size.coerceAtLeast(1)
+            val eta = if (fraction > 0f) formatEta(remainingSeconds(fraction, batchStartedNanos)) else "--:--"
             val percent = when (jobState) {
                 is BatchJobState.Running -> (jobState.fraction * 100f).roundToInt()
                 is BatchJobState.Done, is BatchJobState.Failed -> 100
@@ -1290,13 +1357,14 @@ class AppStateHolder(
             }
             state = state.copy(
                 batchJobs = updated,
-                burnProgress = (finished + running) / jobs.size.coerceAtLeast(1),
+                burnProgress = fraction,
                 burnMessage = uiText(
                     Res.string.batch_progress,
                     index + 1,
                     jobs.size,
                     jobs[index].video.fileName.toString(),
                     percent,
+                    eta,
                 ),
             )
         }
@@ -1305,12 +1373,14 @@ class AppStateHolder(
     private fun publishBatchSummary(generation: Int, summary: BatchSummary) {
         SwingUtilities.invokeLater {
             if (!canApplyBatchResult(generation)) return@invokeLater
+            // Merged so clips skipped as already done stay Done and count in the summary.
+            val merged = BatchSummary(state.batchJobs + summary.states)
             state = state.copy(
                 isBurning = false,
                 burnProgress = 1f,
-                burnMessage = uiText(Res.string.batch_summary, summary.done, summary.failed, summary.cancelled),
-                burnError = if (summary.failed > 0) uiText(Res.string.batch_some_failed, summary.failed) else null,
-                batchJobs = summary.states,
+                burnMessage = uiText(Res.string.batch_summary, merged.done, merged.failed, merged.cancelled),
+                burnError = if (merged.failed > 0) uiText(Res.string.batch_some_failed, merged.failed) else null,
+                batchJobs = merged.states,
             )
         }
     }
@@ -1409,6 +1479,8 @@ class AppStateHolder(
     override fun close() {
         burnGeneration += 1
         burnJob?.cancel()
+        // Shutdown only: give the burner a moment to delete its partial output before the JVM exits.
+        runBlocking { withTimeoutOrNull(3000) { burnJob?.join() } }
         scope.cancel()
         videoParser.close()
     }
