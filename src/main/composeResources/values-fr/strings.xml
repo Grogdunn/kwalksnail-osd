@@ -174,6 +174,7 @@
     <string name="batch_progress">Vidéo %1$d/%2$d — %3$s — %4$d%% — ETA %5$s</string>
     <string name="batch_summary">Lot terminé : %1$d réussis, %2$d échoués, %3$d annulés</string>
     <string name="batch_some_failed">%1$d vidéo(s) en échec — voir la liste des clips pour les détails</string>
+    <string name="batch_all_done">Rien à faire : les %1$d clip(s) sont déjà incrustés avec ces réglages dans ce dossier. Modifiez un réglage ou choisissez un autre dossier pour les incruster à nouveau.</string>
     <string name="batch_start">Tout convertir</string>
     <string name="batch_state_pending">En attente</string>
     <string name="batch_state_running">Gravure… %1$d%%</string>

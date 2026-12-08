@@ -16,6 +16,7 @@ import kotlin.io.path.writeBytes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class BurnPreviewTest {
@@ -68,6 +69,11 @@ class BurnPreviewTest {
             assertEquals(frames.sorted(), frames, "the slider moves forward with the burn: $frames")
             assertTrue(frames.last() >= 200, "the slider reached later frames: $frames")
             assertEquals(frames.last(), holder.state.selectedFrame.toInt(), "the slider stays where the burn left it")
+            assertEquals(output, holder.state.lastOutput, "the finished file is offered to open")
+
+            holder.onFilePickerClosed(mp4)
+            assertNull(holder.state.lastOutput, "a new source hides the previous result")
+            assertNull(holder.state.burnMessage)
         }
         directory.toFile().deleteRecursively()
     }

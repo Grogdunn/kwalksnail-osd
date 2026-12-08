@@ -39,6 +39,23 @@ class ClipFolderScannerTest {
     }
 
     @Test
+    fun pickedFilesWithoutOsdStartExcludedLikeAFolderScan() {
+        val directory = createTempDirectory("picked-outputs")
+        try {
+            val withOsd = directory.resolve("A.mp4").also { it.writeText("x") }
+            directory.resolve("A.osd").writeText("x")
+            val output = directory.resolve("A_with_osd.mp4").also { it.writeText("x") }
+
+            val list = scanner.scanFiles(listOf(withOsd, output)) { info() }
+
+            assertEquals(listOf("A", "A_with_osd"), list.entries.map { it.info.files.baseName })
+            assertEquals(listOf(false, true), list.entries.map { it.excluded })
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun groupsByBaseNameWithCaseInsensitiveExtensionsAndLexOrder() {
         val directory = createTempDirectory("clips-group")
         try {

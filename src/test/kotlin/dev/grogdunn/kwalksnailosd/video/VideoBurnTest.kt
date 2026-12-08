@@ -49,7 +49,7 @@ class VideoBurnTest {
     fun h265WithoutLibx265ExplainsThePackagedBuild() {
         org.junit.jupiter.api.Assumptions.assumeFalse(
             System.getProperty("os.name").orEmpty().lowercase().contains("win"),
-            "lo stub è uno script di shell",
+            "the stub is a shell script",
         )
         val directory = createTempDirectory("fake-ffmpeg")
         val fake = directory.resolve("ffmpeg")
@@ -272,7 +272,7 @@ class VideoBurnTest {
     fun decoderDyingMidFileFailsTheBurnAndDeletesTheOutput() {
         org.junit.jupiter.api.Assumptions.assumeFalse(
             System.getProperty("os.name").orEmpty().lowercase().contains("win"),
-            "lo stub è uno script di shell",
+            "the stub is a shell script",
         )
         val ffmpeg = FfmpegLocator().locateFor(VideoCodec.H264)
         val directory = createTempDirectory("burn-decoder-dies")

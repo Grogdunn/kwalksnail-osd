@@ -3,6 +3,8 @@ package dev.grogdunn.kwalksnailosd
 import dev.grogdunn.kwalksnailosd.clip.BatchBurner
 import dev.grogdunn.kwalksnailosd.clip.BatchJobState
 import dev.grogdunn.kwalksnailosd.clip.ClipList
+import dev.grogdunn.kwalksnailosd.generated.resources.Res
+import dev.grogdunn.kwalksnailosd.generated.resources.batch_all_done
 import dev.grogdunn.kwalksnailosd.osd.FcFirmware
 import dev.grogdunn.kwalksnailosd.osd.font.CharacterSize
 import dev.grogdunn.kwalksnailosd.settings.AppSettings
@@ -556,9 +558,11 @@ class AppStateHolderTest {
             holder.awaitScan()
             holder.onFontFilePickerClosed(fontResource("font_36x13878.png"))
             runBlocking { holder.parseSelectedFont() }
+            val list = requireNotNull(holder.state.clipList)
+            assertTrue(list.entries.single { it.id == entryId(list, "b") }.excluded, "a clip without OSD starts unticked")
+            holder.setClipExcluded(entryId(list, "b"), false)
             holder.startBatchBurn(directory.resolve("out"))
             awaitNotBurning(holder)
-            val list = requireNotNull(holder.state.clipList)
             assertTrue(holder.state.batchJobs.getValue(entryId(list, "b")) is BatchJobState.Failed)
             assertEquals(listOf("a_with_osd.mp4", "c_with_osd.mp4"), seen.map { it.fileName.toString() })
         } finally {
@@ -815,7 +819,7 @@ class AppStateHolderTest {
 
     @Test
     fun retryingACancelledBatchBurnsOnlyTheClipsNotDoneYet() {
-        retryCancelledBatch(beforeRetry = {}) { holder, runs, out ->
+        retryCancelledBatch(beforeRetry = { _, _ -> }) { holder, runs, out ->
             assertEquals(listOf("b.mp4"), runs.last(), "the clip already burned is not burned again")
             val list = requireNotNull(holder.state.clipList)
             assertTrue(holder.state.batchJobs.getValue(entryId(list, "a")) is BatchJobState.Done)
@@ -826,18 +830,59 @@ class AppStateHolderTest {
 
     @Test
     fun retryingABatchAfterChangingSettingsBurnsEveryClipAgain() {
-        retryCancelledBatch(beforeRetry = { it.setBurnBitrateAuto(!it.state.burnBitrateAuto) }) { _, runs, _ ->
+        retryCancelledBatch(beforeRetry = { holder, _ -> holder.setBurnBitrateAuto(!holder.state.burnBitrateAuto) }) { _, runs, _ ->
             assertEquals(listOf("a.mp4", "b.mp4"), runs.last(), "a clip burned with old settings must not be mixed in")
         }
     }
 
+    @Test
+    fun retryingABatchWhoseOutputWasDeletedBurnsThatClipAgain() {
+        retryCancelledBatch(beforeRetry = { _, out -> Files.delete(out.resolve("a_with_osd.mp4")) }) { _, runs, out ->
+            assertEquals(listOf("a.mp4", "b.mp4"), runs.last(), "a missing output is not a finished clip")
+            assertTrue(Files.exists(out.resolve("a_with_osd.mp4")))
+        }
+    }
+
+    @Test
+    fun retryingABatchWhoseOutputWasTruncatedOrEmptiedBurnsThatClipAgain() {
+        for (damaged in listOf("", "partial output")) {
+            retryCancelledBatch(beforeRetry = { _, out -> Files.writeString(out.resolve("a_with_osd.mp4"), damaged) }) { _, runs, _ ->
+                assertEquals(listOf("a.mp4", "b.mp4"), runs.last(), "output '$damaged' is not the file that was written")
+            }
+        }
+    }
+
+    @Test
+    fun retryingABatchThatIsAlreadyDoneBurnsNothingAndSaysSo() {
+        retryCancelledBatch(beforeRetry = { _, _ -> }, cancelFirstRun = false) { holder, runs, out ->
+            assertEquals(1, runs.size, "no second run, which would only write _2 duplicates")
+            assertEquals(listOf("a.mp4", "b.mp4"), runs.single())
+            assertFalse(Files.exists(out.resolve("a_with_osd_2.mp4")))
+            assertFalse(holder.state.isBurning)
+            assertEquals(uiText(Res.string.batch_all_done, 2), holder.state.burnMessage)
+            assertEquals(2, holder.state.batchJobs.values.count { it is BatchJobState.Done })
+        }
+    }
+
+    @Test
+    fun pickingANewSourceClearsTheLastBurnResult() {
+        retryCancelledBatch(beforeRetry = { _, _ -> }) { holder, _, _ ->
+            assertNotNull(holder.state.burnMessage, "the batch summary is shown")
+            holder.onFilesPicked(listOf(requireNotNull(holder.state.clipList).entries.first().info.files.video))
+            assertNull(holder.state.burnMessage)
+            assertNull(holder.state.burnError)
+            assertNull(holder.state.lastOutput)
+        }
+    }
+
     private fun retryCancelledBatch(
-        beforeRetry: (AppStateHolder) -> Unit,
+        beforeRetry: (AppStateHolder, Path) -> Unit,
+        cancelFirstRun: Boolean = true,
         verify: (AppStateHolder, List<List<String>>, Path) -> Unit,
     ) {
         val directory = createTempDirectory("batch-retry")
         val runs = mutableListOf<List<String>>()
-        var cancelAfterFirst = true
+        var cancelAfterFirst = cancelFirstRun
         val holder = AppStateHolder(
             probeVideo = { clipVideo() },
             batchBurnerFactory = {
@@ -871,10 +916,10 @@ class AppStateHolderTest {
             awaitNotBurning(holder)
             // let the cancelled run publish its summary before retrying
             SwingUtilities.invokeAndWait {}
-            assertEquals(listOf("a.mp4"), runs.single())
+            assertEquals(if (cancelFirstRun) listOf("a.mp4") else listOf("a.mp4", "b.mp4"), runs.single())
 
             cancelAfterFirst = false
-            beforeRetry(holder)
+            beforeRetry(holder, out)
             holder.startBatchBurn(out)
             awaitNotBurning(holder)
 

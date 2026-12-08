@@ -174,6 +174,7 @@
     <string name="batch_progress">Video %1$d/%2$d — %3$s — %4$d%% — ETA %5$s</string>
     <string name="batch_summary">Batch finished: %1$d done, %2$d failed, %3$d cancelled</string>
     <string name="batch_some_failed">%1$d video(s) failed — see the clip list for details</string>
+    <string name="batch_all_done">Nothing to do: all %1$d clip(s) are already burned with these settings in this folder. Change a setting or pick another folder to burn them again.</string>
     <string name="batch_start">Convert all</string>
     <string name="batch_state_pending">Waiting</string>
     <string name="batch_state_running">Burning… %1$d%%</string>

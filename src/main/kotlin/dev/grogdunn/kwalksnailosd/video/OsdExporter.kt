@@ -1,5 +1,6 @@
 package dev.grogdunn.kwalksnailosd.video
 
+import dev.grogdunn.kwalksnailosd.formatByteSize
 import dev.grogdunn.kwalksnailosd.generated.resources.Res
 import dev.grogdunn.kwalksnailosd.generated.resources.burn_bad_bitrate
 import dev.grogdunn.kwalksnailosd.generated.resources.burn_bad_frame_rate
@@ -188,7 +189,7 @@ class OsdExporter(
         val space = checkPngDiskSpace(output, required)
         if (!space.enough) {
             throw VideoBurnException(
-                uiText(Res.string.osd_export_png_no_space, space.requiredBytes, space.availableBytes),
+                uiText(Res.string.osd_export_png_no_space, formatByteSize(space.requiredBytes), formatByteSize(space.availableBytes)),
             )
         }
         val createdDirectory = !Files.exists(output)

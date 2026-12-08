@@ -145,13 +145,13 @@ internal fun FontLibraryCard(stateHolder: AppStateHolder) {
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(
-                    onClick = { desktopFileDialog(zipTitle, allowedExtensions = listOf("zip"), onCloseRequest = stateHolder::importFontPack) },
+                    onClick = { desktopFileDialog(zipTitle, allowedExtensions = listOf("zip"), initialDirectory = state.lastFontFolder, onCloseRequest = stateHolder::importFontPack) },
                     enabled = enabled,
                     contentPadding = ButtonDefaults.TextButtonContentPadding,
                     modifier = Modifier.weight(1f),
                 ) { Text(stringResource(Res.string.font_library_import_zip), fontSize = 11.sp, maxLines = 1) }
                 OutlinedButton(
-                    onClick = { desktopFolderDialog(folderTitle) { stateHolder.importFontPack(it) } },
+                    onClick = { desktopFolderDialog(folderTitle, initialDirectory = state.lastFontFolder) { stateHolder.importFontPack(it) } },
                     enabled = enabled,
                     contentPadding = ButtonDefaults.TextButtonContentPadding,
                     modifier = Modifier.weight(1f),
@@ -159,7 +159,7 @@ internal fun FontLibraryCard(stateHolder: AppStateHolder) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(
-                    onClick = { desktopFileDialog(pngTitle, allowedExtensions = listOf("png"), onCloseRequest = stateHolder::onFontFilePickerClosed) },
+                    onClick = { desktopFileDialog(pngTitle, allowedExtensions = listOf("png"), initialDirectory = state.lastFontFolder, onCloseRequest = stateHolder::onFontFilePickerClosed) },
                     enabled = enabled,
                     contentPadding = ButtonDefaults.TextButtonContentPadding,
                     modifier = Modifier.weight(1f),
