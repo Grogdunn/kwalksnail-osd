@@ -12,6 +12,19 @@ It replaces [Walksnail OSD Tool](https://github.com/avsaase/walksnail-osd-tool) 
 
 This project is independent of Walksnail and Caddx.
 
+## Feedback and bug reports
+
+Testers are very welcome — especially on macOS, Linux, and with different flight controllers, goggle firmwares, or Caddx Ascent DVR files.
+
+If you run into a bug or an unexpected result, please [open an issue](https://github.com/Grogdunn/kwalksnail-osd/issues/new) and include:
+
+- **App version** and **OS** (Windows, macOS arm64/x64, or Linux).
+- **Hardware / firmware** (goggles, VRX, and flight controller firmware such as Betaflight, INAV, ArduPilot, or Quicksilver).
+- **Log file**: attach `kwalksnail-osd.log` from:
+  - Windows: `%USERPROFILE%\.kwalksnail-osd\logs\kwalksnail-osd.log`
+  - macOS / Linux: `~/.kwalksnail-osd/logs/kwalksnail-osd.log`
+- **What happened** vs what you expected, and **sample files** (`.osd` / `.srt` or a short clip) if you can share them.
+
 ## What the app does today
 
 - Opens a Walksnail DVR `.mp4`, the matching `.osd`, and a PNG OSD font. Drag and drop, paste, or a typed path work too.
