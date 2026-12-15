@@ -245,7 +245,7 @@ fun main() {
                         SettingsMenu(stateHolder)
                     }
 
-                    App(stateHolder = stateHolder)
+                    App(stateHolder = stateHolder, windowHeight = windowState.size.height)
                 }
             }
         }
@@ -343,7 +343,7 @@ private fun pasteShortcut(event: KeyEvent, stateHolder: AppStateHolder): Boolean
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
-fun App(stateHolder: AppStateHolder = remember { AppStateHolder() }) {
+fun App(stateHolder: AppStateHolder = remember { AppStateHolder() }, windowHeight: Dp = 800.dp) {
     val state = stateHolder.state
 
     LaunchedEffect(state.selectedOsd) {
@@ -381,7 +381,9 @@ fun App(stateHolder: AppStateHolder = remember { AppStateHolder() }) {
                     var advancedTop by remember { mutableStateOf(0) }
                     var sourceHeight by remember { mutableStateOf(0.dp) }
                     val loaded = state.bitmap != null || state.videoInfo != null || state.clipList != null
-                    val previewHeight = constrainedPreviewHeight(viewportHeight, sourceHeight, loaded)
+                    val columnWidth = if (maxWidth < 1100.dp) maxWidth else 1100.dp
+                    val contentWidth = (columnWidth - 40.dp).coerceAtLeast(1.dp)
+                    val previewHeight = constrainedPreviewHeight(viewportHeight, sourceHeight, loaded, contentWidth)
                     Box(
                         modifier = Modifier.fillMaxSize().verticalScroll(scrollState),
                         contentAlignment = Alignment.TopCenter,
@@ -395,7 +397,7 @@ fun App(stateHolder: AppStateHolder = remember { AppStateHolder() }) {
                         ) {
                             SourceSection(
                                 stateHolder,
-                                clipListMaxHeight(viewportHeight),
+                                windowHeight,
                                 Modifier.onSizeChanged { size ->
                                     sourceHeight = with(density) { size.height.toDp() }
                                 },
@@ -513,7 +515,7 @@ internal fun Tip(text: String?, modifier: Modifier = Modifier, content: @Composa
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SourceSection(stateHolder: AppStateHolder, listMaxHeight: Dp, modifier: Modifier = Modifier) {
+private fun SourceSection(stateHolder: AppStateHolder, windowHeight: Dp, modifier: Modifier = Modifier) {
     val state = stateHolder.state
     var pathEntryOpen by remember { mutableStateOf(false) }
     val sourcesEnabled = !state.isBurning && !state.isScanningClips
@@ -577,7 +579,7 @@ private fun SourceSection(stateHolder: AppStateHolder, listMaxHeight: Dp, modifi
                 CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                 Text(stringResource(Res.string.status_scanning_clips), style = MaterialTheme.typography.body2)
             }
-            state.clipList != null -> ClipListSummary(stateHolder, listMaxHeight)
+            state.clipList != null -> ClipListSummary(stateHolder, windowHeight)
             else -> SingleClipChips(stateHolder)
         }
         state.clipFolderError?.let { Hint(stringResource(Res.string.file_error, it), MaterialTheme.colors.error) }
@@ -761,26 +763,36 @@ private fun FileChip(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ClipListSummary(stateHolder: AppStateHolder, listMaxHeight: Dp) {
-    val state = stateHolder.state
-    val list = state.clipList ?: return
-    var expanded by remember { mutableStateOf(true) }
+private fun ClipListSummary(stateHolder: AppStateHolder, windowHeight: Dp) {
+    // Null until the user toggles. The choice then sticks for this composition, including a resize.
+    var chosenExpanded by remember { mutableStateOf<Boolean?>(null) }
+    val list = stateHolder.state.clipList ?: return
+    val expanded = chosenExpanded ?: clipListStartsExpanded(windowHeight)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 stringResource(Res.string.status_folder_loaded, list.folder.displayName(), list.included().size, list.entries.size),
                 style = MaterialTheme.typography.body2,
                 fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 stringResource(Res.string.clips_total_duration, formatDuration(list.totalDuration())),
                 style = MaterialTheme.typography.caption,
                 color = Color.Gray,
+                maxLines = 1,
             )
-            TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+            ClipModeOptions(stateHolder, showHint = false)
+            TextButton(
+                onClick = { chosenExpanded = !expanded },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            ) {
                 Text(
                     (if (expanded) "▾ " else "▸ ") + stringResource(if (expanded) Res.string.clips_hide_list else Res.string.clips_show_list),
                     fontSize = 12.sp,
@@ -788,41 +800,36 @@ private fun ClipListSummary(stateHolder: AppStateHolder, listMaxHeight: Dp) {
                 )
             }
         }
-        // Same batchMode state as the advanced group: one setter, two places to reach it.
-        ClipModeOptions(stateHolder)
-        if (expanded) ClipListPanel(stateHolder, listMaxHeight)
+        if (expanded) ClipListPanel(stateHolder, clipListMaxHeight())
     }
 }
 
 internal val PreviewColumnTopPadding = 16.dp
 internal val PreviewSectionGap = 14.dp
 internal val PreviewFrameControlsReserve = 56.dp
-internal val PreviewFontHeaderReserve = 72.dp
-internal val PreviewMinHeight = 92.dp
-internal const val PreviewPreferredLoadedFraction = 0.46f
+internal val PreviewMinHeight = 200.dp
 internal const val PreviewPreferredEmptyFraction = 0.30f
-internal val ClipListSourceChrome = 172.dp
-internal val ClipListMaxCap = 330.dp
-internal val ClipListMinHeight = 96.dp
+internal val CompactWindowHeight = 800.dp
+internal val ClipRowHeight = 32.dp
+/** About two and a half compact rows, so the next row peeks and the list scrolls. */
+internal val ClipListRowCap = 74.dp
+
+/** Windows shorter than [CompactWindowHeight] open the clip list collapsed. */
+internal fun clipListStartsExpanded(windowHeight: Dp): Boolean = windowHeight >= CompactWindowHeight
 
 /**
- * Preview image height for the scroll viewport above the pinned export bar.
- * A loaded folder reports [sourceHeight] so the frame row and the font section title stay in view.
+ * Preview height for the scroll viewport above the pinned export bar.
+ * Loaded content takes the space left after the source card and the frame row, and never grows past 16:9.
  */
-internal fun constrainedPreviewHeight(viewport: Dp, sourceHeight: Dp, loaded: Boolean): Dp {
-    val preferred = viewport * if (loaded) PreviewPreferredLoadedFraction else PreviewPreferredEmptyFraction
-    if (!loaded || sourceHeight <= 0.dp) return preferred.coerceAtLeast(200.dp)
-    val available = viewport - PreviewColumnTopPadding - sourceHeight - PreviewSectionGap -
-        PreviewFrameControlsReserve - PreviewFontHeaderReserve
-    return available.coerceIn(PreviewMinHeight, maxOf(preferred, PreviewMinHeight))
+internal fun constrainedPreviewHeight(viewport: Dp, sourceHeight: Dp, loaded: Boolean, contentWidth: Dp): Dp {
+    if (!loaded || sourceHeight <= 0.dp) return viewport * PreviewPreferredEmptyFraction
+    val available = viewport - PreviewColumnTopPadding - sourceHeight - PreviewSectionGap - PreviewFrameControlsReserve
+    val sixteenNine = contentWidth * (9f / 16f)
+    return available.coerceIn(PreviewMinHeight, maxOf(sixteenNine, PreviewMinHeight))
 }
 
-/** Caps the clip list so a long folder cannot push the preview stack under the export bar. */
-internal fun clipListMaxHeight(viewport: Dp): Dp {
-    val room = viewport - PreviewColumnTopPadding - ClipListSourceChrome - PreviewSectionGap -
-        PreviewMinHeight - PreviewFrameControlsReserve - PreviewFontHeaderReserve
-    return room.coerceIn(ClipListMinHeight, ClipListMaxCap)
-}
+/** The expanded clip list scrolls inside this cap instead of growing with the window. */
+internal fun clipListMaxHeight(): Dp = ClipListRowCap
 
 @Composable
 private fun PreviewSection(stateHolder: AppStateHolder, previewHeight: Dp) {
@@ -833,9 +840,13 @@ private fun PreviewSection(stateHolder: AppStateHolder, previewHeight: Dp) {
     val canSeek = isControlsEnabled && !state.isBurning
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val sixteenNineWidth = previewHeight * (16f / 9f)
+        val frameWidth = if (maxWidth < sixteenNineWidth) maxWidth else sixteenNineWidth
+        Box(Modifier.fillMaxWidth().height(previewHeight), contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .width(frameWidth)
                 .height(previewHeight)
                 .clip(RoundedCornerShape(10.dp))
                 .background(Color(0xFF1A1A1A)),
@@ -873,6 +884,8 @@ private fun PreviewSection(stateHolder: AppStateHolder, previewHeight: Dp) {
                     )
                 }
             }
+        }
+        }
         }
 
         if (state.videoInfo == null || (state.clipList != null && state.previewClipId == null)) return@Column
@@ -1024,7 +1037,9 @@ private fun AdvancedSection(stateHolder: AppStateHolder, modifier: Modifier = Mo
             val osd: @Composable () -> Unit = { OsdOptionsGroup(stateHolder) }
             val clips: @Composable () -> Unit = {
                 if (state.clipList != null) {
-                    AdvancedGroup(stringResource(Res.string.advanced_clips_title)) { ClipModeOptions(stateHolder) }
+                    AdvancedGroup(stringResource(Res.string.advanced_clips_title)) {
+                        ClipModeOptions(stateHolder, fillWidth = true)
+                    }
                 }
             }
             val srt: @Composable () -> Unit = {
