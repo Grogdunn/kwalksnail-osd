@@ -1,6 +1,10 @@
 package dev.grogdunn.kwalksnailosd
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.Divider
+import androidx.compose.material.Surface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,12 +16,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.ButtonDefaults
-import androidx.compose.material.Card
 import androidx.compose.material.DropdownMenu
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.OutlinedTextField
@@ -62,6 +65,7 @@ import dev.grogdunn.kwalksnailosd.generated.resources.font_library_import_folder
 import dev.grogdunn.kwalksnailosd.generated.resources.font_library_import_zip
 import dev.grogdunn.kwalksnailosd.generated.resources.font_library_load_png
 import dev.grogdunn.kwalksnailosd.generated.resources.font_library_remove
+import dev.grogdunn.kwalksnailosd.generated.resources.font_manage
 import dev.grogdunn.kwalksnailosd.generated.resources.font_licence
 import dev.grogdunn.kwalksnailosd.generated.resources.font_licence_close
 import dev.grogdunn.kwalksnailosd.generated.resources.font_menu_bundled
@@ -94,23 +98,83 @@ import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 
 @Composable
-internal fun FontLibraryCard(stateHolder: AppStateHolder) {
+internal fun FontLibraryCard(stateHolder: AppStateHolder, modifier: Modifier = Modifier) {
     val state = stateHolder.state
     val enabled = !state.isBurning
     val zipTitle = stringResource(Res.string.dialog_import_font_zip)
     val folderTitle = stringResource(Res.string.dialog_import_font_folder)
     val pngTitle = stringResource(Res.string.dialog_open_font)
     var menuOpen by remember { mutableStateOf(false) }
+    var manageOpen by remember { mutableStateOf(false) }
     var showLicence by remember { mutableStateOf(false) }
     val previewCache = remember { FontPreviewCache() }
+    val bundledInUse = bundledFontInUse(state.fontChoice, state.bundledFonts, state.autoFont?.font)
+    val removable = (state.fontChoice as? FontChoice.Library)?.takeIf { choice -> state.fontLibrary.any { it.id == choice.id } }
 
-    Text(stringResource(Res.string.step_font), style = MaterialTheme.typography.subtitle1, fontWeight = FontWeight.Bold)
-    Card(elevation = 0.dp, modifier = Modifier.fillMaxWidth(), backgroundColor = MaterialTheme.colors.surface) {
-        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box {
+    val fc = state.osd?.fcFirmware ?: state.clipList?.included()?.firstNotNullOfOrNull { it.info.osd }?.fcFirmware
+    val autoHint = if (state.fontChoice == FontChoice.Auto && state.autoFont != null && fc != null) {
+        stringResource(
+            Res.string.font_auto_hint,
+            fc.takeIf { it != FcFirmware.UNKNOWN }?.name ?: stringResource(Res.string.font_firmware_any),
+            state.autoFont.size.resolutionLabel,
+        )
+    } else {
+        null
+    }
+    val label = choiceLabel(state.fontChoice, state.fontLibrary, state.bundledFonts, state.autoFont?.font)
+
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, Color(0xFFDDE0E5)),
+        color = MaterialTheme.colors.surface,
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(Res.string.step_font),
+                    style = MaterialTheme.typography.subtitle1,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).heightIn(min = 24.dp),
+                )
+                Box {
+                    Tip(if (state.fontLibrary.isEmpty()) stringResource(Res.string.font_library_empty) else null) {
+                        TextButton(onClick = { manageOpen = true }, enabled = enabled) {
+                            Text(stringResource(Res.string.font_manage) + " ▾", fontSize = 12.sp, maxLines = 1)
+                        }
+                    }
+                    DropdownMenu(expanded = manageOpen, onDismissRequest = { manageOpen = false }) {
+                        val item: @Composable (String, () -> Unit) -> Unit = { text, action ->
+                            DropdownMenuItem(onClick = {
+                                manageOpen = false
+                                action()
+                            }) { Text(text, fontSize = 13.sp) }
+                        }
+                        item(stringResource(Res.string.font_library_import_zip)) {
+                            desktopFileDialog(zipTitle, allowedExtensions = listOf("zip"), initialDirectory = state.lastFontFolder, onCloseRequest = stateHolder::importFontPack)
+                        }
+                        item(stringResource(Res.string.font_library_import_folder)) {
+                            desktopFolderDialog(folderTitle, initialDirectory = state.lastFontFolder) { stateHolder.importFontPack(it) }
+                        }
+                        item(stringResource(Res.string.font_library_load_png)) {
+                            desktopFileDialog(pngTitle, allowedExtensions = listOf("png"), initialDirectory = state.lastFontFolder, onCloseRequest = stateHolder::onFontFilePickerClosed)
+                        }
+                        removable?.let { choice ->
+                            item(stringResource(Res.string.font_library_remove)) { stateHolder.removeLibraryFont(choice.id) }
+                        }
+                        Divider()
+                        item(stringResource(Res.string.font_licence)) { showLicence = true }
+                        item(stringResource(Res.string.font_support)) { browseUrl(SNEAKY_FPV_SUPPORT_URL) }
+                    }
+                }
+            }
+
+            Tip(listOfNotNull(label, autoHint).joinToString("\n"), Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { menuOpen = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        choiceLabel(state.fontChoice, state.fontLibrary, state.bundledFonts, state.autoFont?.font),
+                        label,
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -118,23 +182,6 @@ internal fun FontLibraryCard(stateHolder: AppStateHolder) {
                     )
                 }
             }
-
-            val fc = state.osd?.fcFirmware ?: state.clipList?.included()?.firstNotNullOfOrNull { it.info.osd }?.fcFirmware
-            if (state.fontChoice == FontChoice.Auto && state.autoFont != null && fc != null) {
-                Text(
-                    stringResource(
-                        Res.string.font_auto_hint,
-                        fc.takeIf { it != FcFirmware.UNKNOWN }?.name ?: stringResource(Res.string.font_firmware_any),
-                        state.autoFont.size.resolutionLabel,
-                    ),
-                    style = MaterialTheme.typography.caption,
-                    color = Color.Gray,
-                )
-            }
-            if (state.fontLibrary.isEmpty()) {
-                Text(stringResource(Res.string.font_library_empty), style = MaterialTheme.typography.caption, color = Color.Gray)
-            }
-
             state.font?.let { FontPreview(it) }
             state.fontError?.let {
                 Text(stringResource(Res.string.file_error, it), style = MaterialTheme.typography.caption, color = MaterialTheme.colors.error)
@@ -142,51 +189,10 @@ internal fun FontLibraryCard(stateHolder: AppStateHolder) {
             state.fontLibraryNote?.let {
                 Text(it, style = MaterialTheme.typography.caption, color = MaterialTheme.colors.primary)
             }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(
-                    onClick = { desktopFileDialog(zipTitle, allowedExtensions = listOf("zip"), initialDirectory = state.lastFontFolder, onCloseRequest = stateHolder::importFontPack) },
-                    enabled = enabled,
-                    contentPadding = ButtonDefaults.TextButtonContentPadding,
-                    modifier = Modifier.weight(1f),
-                ) { Text(stringResource(Res.string.font_library_import_zip), fontSize = 11.sp, maxLines = 1) }
-                OutlinedButton(
-                    onClick = { desktopFolderDialog(folderTitle, initialDirectory = state.lastFontFolder) { stateHolder.importFontPack(it) } },
-                    enabled = enabled,
-                    contentPadding = ButtonDefaults.TextButtonContentPadding,
-                    modifier = Modifier.weight(1f),
-                ) { Text(stringResource(Res.string.font_library_import_folder), fontSize = 11.sp, maxLines = 1) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(
-                    onClick = { desktopFileDialog(pngTitle, allowedExtensions = listOf("png"), initialDirectory = state.lastFontFolder, onCloseRequest = stateHolder::onFontFilePickerClosed) },
-                    enabled = enabled,
-                    contentPadding = ButtonDefaults.TextButtonContentPadding,
-                    modifier = Modifier.weight(1f),
-                ) { Text(stringResource(Res.string.font_library_load_png), fontSize = 11.sp, maxLines = 1) }
-                (state.fontChoice as? FontChoice.Library)
-                    ?.takeIf { choice -> state.fontLibrary.any { it.id == choice.id } }
-                    ?.let { choice ->
-                        TextButton(onClick = { stateHolder.removeLibraryFont(choice.id) }, enabled = enabled) {
-                            Text(stringResource(Res.string.font_library_remove), fontSize = 11.sp)
-                        }
-                    }
-            }
-            if (bundledFontInUse(state.fontChoice, state.bundledFonts, state.autoFont?.font)) {
-                Text(
-                    stringResource(Res.string.font_credit),
-                    style = MaterialTheme.typography.caption,
-                    color = Color.Gray,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(
-                        onClick = { showLicence = true },
-                        contentPadding = ButtonDefaults.TextButtonContentPadding,
-                    ) { Text(stringResource(Res.string.font_licence), fontSize = 11.sp, maxLines = 1) }
-                    TextButton(
-                        onClick = { browseUrl(SNEAKY_FPV_SUPPORT_URL) },
-                        contentPadding = ButtonDefaults.TextButtonContentPadding,
-                    ) { Text(stringResource(Res.string.font_support), fontSize = 11.sp, maxLines = 1) }
+            if (bundledInUse) {
+                val credit = stringResource(Res.string.font_credit)
+                Tip(credit) {
+                    Text(credit, style = MaterialTheme.typography.caption, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

@@ -111,7 +111,6 @@
     <string name="export_encoder_none">Ningún codificador por hardware funciona con este ffmpeg. La exportación usa el de software.</string>
     <string name="export_encoder_unavailable">%1$s no se puede usar. La exportación usa el de software.</string>
     <string name="export_cancel">Cancelar</string>
-    <string name="export_burn">Burn</string>
 
     <string name="preview_content_description">Vista previa del vídeo con OSD</string>
     <string name="preview_no_frame">No hay fotograma disponible</string>
@@ -239,7 +238,6 @@
     <string name="folder_chooser_no_videos">Ningún vídeo MP4</string>
     <string name="step_source">1 · Archivos de origen</string>
     <string name="step_font">2 · Fuente OSD</string>
-    <string name="step_export">3 · Exportar</string>
     <string name="menu_settings">Ajustes</string>
     <string name="menu_language">Idioma</string>
     <string name="language_system">Idioma del sistema</string>
@@ -295,4 +293,17 @@
     <string name="save_replace_existing">%1$s ya existe. ¿Reemplazarlo?</string>
     <string name="quit_while_burning_title">Exportación en curso</string>
     <string name="quit_while_burning_message">Todavía hay una exportación en curso. ¿Salir y descartarla?</string>
+    <string name="source_drop_title">Arrastra aquí un vídeo DVR</string>
+    <string name="source_drop_hint">Los archivos .osd y .srt junto al vídeo se cargan automáticamente.</string>
+    <string name="source_open_video">Abrir vídeo…</string>
+    <string name="clips_show_list">Mostrar clips</string>
+    <string name="clips_hide_list">Ocultar clips</string>
+    <string name="font_manage">Gestionar fuentes</string>
+    <string name="output_summary_title">Salida</string>
+    <string name="output_summary_osd_only">Solo OSD: %1$s</string>
+    <string name="output_change">Cambiar ajustes de salida…</string>
+    <string name="export_burn_primary">Exportar vídeo con OSD</string>
+    <string name="advanced_hint">Resolución, códec, bitrate, codificador, exportación solo OSD, posición y tiempo del OSD, superposición SRT, unión de clips y detalles técnicos.</string>
+    <string name="advanced_osd_title">Posición y tiempo del OSD</string>
+    <string name="advanced_clips_title">Varios clips</string>
 </resources>

@@ -111,7 +111,6 @@
     <string name="export_encoder_none">Kein Hardware-Encoder funktioniert mit diesem ffmpeg. Der Export verwendet den Software-Encoder.</string>
     <string name="export_encoder_unavailable">%1$s ist nicht nutzbar. Der Export verwendet den Software-Encoder.</string>
     <string name="export_cancel">Abbrechen</string>
-    <string name="export_burn">Burn</string>
 
     <string name="preview_content_description">Videovorschau mit OSD</string>
     <string name="preview_no_frame">Kein Frame verfügbar</string>
@@ -239,7 +238,6 @@
     <string name="folder_chooser_no_videos">Keine MP4-Videos</string>
     <string name="step_source">1 · Quelldateien</string>
     <string name="step_font">2 · OSD-Schrift</string>
-    <string name="step_export">3 · Export</string>
     <string name="menu_settings">Einstellungen</string>
     <string name="menu_language">Sprache</string>
     <string name="language_system">Systemsprache</string>
@@ -295,4 +293,17 @@
     <string name="save_replace_existing">%1$s existiert bereits. Ersetzen?</string>
     <string name="quit_while_burning_title">Export läuft</string>
     <string name="quit_while_burning_message">Ein Export läuft noch. Beenden und verwerfen?</string>
+    <string name="source_drop_title">DVR-Video hierher ziehen</string>
+    <string name="source_drop_hint">Die .osd- und .srt-Dateien neben dem Video werden automatisch geladen.</string>
+    <string name="source_open_video">Video öffnen…</string>
+    <string name="clips_show_list">Clips anzeigen</string>
+    <string name="clips_hide_list">Clips ausblenden</string>
+    <string name="font_manage">Schriften verwalten</string>
+    <string name="output_summary_title">Ausgabe</string>
+    <string name="output_summary_osd_only">Nur OSD: %1$s</string>
+    <string name="output_change">Ausgabe-Einstellungen ändern…</string>
+    <string name="export_burn_primary">Video mit OSD exportieren</string>
+    <string name="advanced_hint">Auflösung, Codec, Bitrate, Encoder, reiner OSD-Export, OSD-Position und -Timing, SRT-Overlay, Zusammenfügen von Clips und technische Details.</string>
+    <string name="advanced_osd_title">OSD-Position und -Timing</string>
+    <string name="advanced_clips_title">Mehrere Clips</string>
 </resources>

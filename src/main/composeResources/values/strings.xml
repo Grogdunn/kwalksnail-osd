@@ -111,7 +111,6 @@
     <string name="export_encoder_none">No hardware encoder works with this ffmpeg. Export uses the software encoder.</string>
     <string name="export_encoder_unavailable">%1$s is not usable. Export uses the software encoder.</string>
     <string name="export_cancel">Cancel</string>
-    <string name="export_burn">Burn</string>
 
     <string name="preview_content_description">Video preview with OSD</string>
     <string name="preview_no_frame">No frame available</string>
@@ -239,7 +238,6 @@
     <string name="folder_chooser_no_videos">No MP4 videos</string>
     <string name="step_source">1 · Source files</string>
     <string name="step_font">2 · OSD font</string>
-    <string name="step_export">3 · Export</string>
     <string name="menu_settings">Settings</string>
     <string name="menu_language">Language</string>
     <string name="language_system">System default</string>
@@ -295,4 +293,17 @@
     <string name="save_replace_existing">%1$s already exists. Replace it?</string>
     <string name="quit_while_burning_title">Export in progress</string>
     <string name="quit_while_burning_message">An export is still running. Quit and discard it?</string>
+    <string name="source_drop_title">Drop a DVR video here</string>
+    <string name="source_drop_hint">The .osd and .srt files next to the video are loaded automatically.</string>
+    <string name="source_open_video">Open video…</string>
+    <string name="clips_show_list">Show clips</string>
+    <string name="clips_hide_list">Hide clips</string>
+    <string name="font_manage">Manage fonts</string>
+    <string name="output_summary_title">Output</string>
+    <string name="output_summary_osd_only">OSD only: %1$s</string>
+    <string name="output_change">Change output settings…</string>
+    <string name="export_burn_primary">Export video with OSD</string>
+    <string name="advanced_hint">Resolution, codec, bitrate, encoder, OSD-only export, OSD position and timing, SRT overlay, clip join mode and technical details.</string>
+    <string name="advanced_osd_title">OSD position and timing</string>
+    <string name="advanced_clips_title">Several clips</string>
 </resources>

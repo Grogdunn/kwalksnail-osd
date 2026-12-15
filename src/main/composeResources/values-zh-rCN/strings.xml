@@ -106,7 +106,6 @@
     <string name="export_encoder_none">此 ffmpeg 没有可用的硬件编码器，导出将使用软件编码器。</string>
     <string name="export_encoder_unavailable">%1$s 不可用，导出将使用软件编码器。</string>
     <string name="export_cancel">取消</string>
-    <string name="export_burn">导出 OSD</string>
     <string name="preview_content_description">带 OSD 的视频预览</string>
     <string name="preview_no_frame">没有可用的帧</string>
     <string name="preview_need_files">加载 MP4 视频、OSD 文件和字体后即可预览和播放。</string>
@@ -198,7 +197,7 @@
     <string name="osd_export_mode_prores">ProRes 4444</string>
     <string name="osd_export_mode_vp9">VP9 透明</string>
     <string name="osd_export_mode_png">PNG 序列</string>
-    <string name="osd_export_button">导出 OSD</string>
+    <string name="osd_export_button">仅导出 OSD</string>
     <string name="osd_export_choose_color">选择颜色…</string>
     <string name="osd_export_choose_color_title">选择色键颜色</string>
     <string name="osd_export_png_estimate">预计大小：%1$s</string>
@@ -221,7 +220,6 @@
     <string name="folder_chooser_no_videos">没有 MP4 视频</string>
     <string name="step_source">1 · 源文件</string>
     <string name="step_font">2 · OSD 字体</string>
-    <string name="step_export">3 · 导出</string>
     <string name="menu_settings">设置</string>
     <string name="menu_language">语言</string>
     <string name="language_system">跟随系统</string>
@@ -285,4 +283,17 @@
     <string name="save_replace_existing">%1$s 已存在。要替换吗？</string>
     <string name="quit_while_burning_title">正在导出</string>
     <string name="quit_while_burning_message">导出仍在进行。要退出并放弃吗？</string>
+    <string name="source_drop_title">将 DVR 视频拖到此处</string>
+    <string name="source_drop_hint">视频旁边的 .osd 和 .srt 文件会自动加载。</string>
+    <string name="source_open_video">打开视频…</string>
+    <string name="clips_show_list">显示片段</string>
+    <string name="clips_hide_list">隐藏片段</string>
+    <string name="font_manage">管理字体</string>
+    <string name="output_summary_title">输出</string>
+    <string name="output_summary_osd_only">仅 OSD：%1$s</string>
+    <string name="output_change">更改输出设置…</string>
+    <string name="export_burn_primary">导出 OSD</string>
+    <string name="advanced_hint">分辨率、编码格式、码率、编码器、仅导出 OSD、OSD 位置与时间、SRT 叠加、片段合并方式及技术详情。</string>
+    <string name="advanced_osd_title">OSD 位置与时间</string>
+    <string name="advanced_clips_title">多个片段</string>
 </resources>

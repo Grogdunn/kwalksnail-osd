@@ -7,14 +7,23 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.VerticalScrollbar
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.TextButton
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.Checkbox
@@ -37,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.grogdunn.kwalksnailosd.clip.BatchJobState
@@ -75,52 +85,19 @@ import dev.grogdunn.kwalksnailosd.generated.resources.clips_own_offset
 import dev.grogdunn.kwalksnailosd.generated.resources.clips_preview
 import dev.grogdunn.kwalksnailosd.generated.resources.clips_resolution
 import dev.grogdunn.kwalksnailosd.generated.resources.clips_restore_order
-import dev.grogdunn.kwalksnailosd.generated.resources.clips_total_duration
 import dev.grogdunn.kwalksnailosd.generated.resources.clips_yes
 import dev.grogdunn.kwalksnailosd.generated.resources.file_error
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun ClipListPanel(stateHolder: AppStateHolder) {
+internal fun ClipListPanel(stateHolder: AppStateHolder, listMaxHeight: Dp = ClipListRowCap) {
     val state = stateHolder.state
     val clipList = state.clipList ?: return
     val editsEnabled = !state.isBurning
     val yes = stringResource(Res.string.clips_yes)
     val no = stringResource(Res.string.clips_no)
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            ClipModeButton(
-                label = stringResource(Res.string.clips_mode_join),
-                selected = !state.batchMode,
-                enabled = editsEnabled,
-                onClick = { stateHolder.setBatchMode(false) },
-            )
-            ClipModeButton(
-                label = stringResource(Res.string.clips_mode_batch),
-                selected = state.batchMode,
-                enabled = editsEnabled,
-                onClick = { stateHolder.setBatchMode(true) },
-            )
-        }
-        if (state.batchMode) {
-            Text(
-                text = stringResource(Res.string.clips_batch_hint),
-                style = MaterialTheme.typography.caption,
-                color = Color.Gray,
-            )
-        }
-        OutlinedButton(
-            onClick = stateHolder::restoreClipOrder,
-            enabled = editsEnabled,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(Res.string.clips_restore_order), fontSize = 12.sp)
-        }
-        Text(
-            text = stringResource(Res.string.clips_total_duration, formatDuration(clipList.totalDuration())),
-            style = MaterialTheme.typography.caption,
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
         if (!state.batchMode && clipList.mismatch().resolution) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Checkbox(
@@ -143,45 +120,134 @@ internal fun ClipListPanel(stateHolder: AppStateHolder) {
                 color = MaterialTheme.colors.error,
             )
         }
-        Text(
-            text = listOf(
-                stringResource(Res.string.clips_column_resolution),
-                stringResource(Res.string.clips_column_fps),
-                stringResource(Res.string.clips_column_duration),
-                stringResource(Res.string.clips_column_osd),
-                stringResource(Res.string.clips_column_srt),
-            ).joinToString(" · "),
-            style = MaterialTheme.typography.caption,
-            color = Color.Gray,
-        )
-        clipList.entries.forEachIndexed { index, entry ->
-            key(entry.id) {
-                ClipRow(
-                    stateHolder = stateHolder,
-                    clipList = clipList,
-                    entry = entry,
-                    index = index,
-                    lastIndex = clipList.entries.lastIndex,
-                    editsEnabled = editsEnabled,
-                    yes = yes,
-                    no = no,
-                    highlightMismatches = !state.batchMode,
-                )
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = listOf(
+                    stringResource(Res.string.clips_column_resolution),
+                    stringResource(Res.string.clips_column_fps),
+                    stringResource(Res.string.clips_column_duration),
+                    stringResource(Res.string.clips_column_osd),
+                    stringResource(Res.string.clips_column_srt),
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.caption,
+                color = Color.Gray,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                onClick = stateHolder::restoreClipOrder,
+                enabled = editsEnabled,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+            ) {
+                Text(stringResource(Res.string.clips_restore_order), fontSize = 12.sp, maxLines = 1)
             }
+        }
+        // Own scroll so a long folder does not push the preview and Export far down the page.
+        val listScroll = rememberScrollState()
+        Box(Modifier.fillMaxWidth().heightIn(max = listMaxHeight)) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxWidth().verticalScroll(listScroll),
+        ) {
+            clipList.entries.forEachIndexed { index, entry ->
+                key(entry.id) {
+                    ClipRow(
+                        stateHolder = stateHolder,
+                        clipList = clipList,
+                        entry = entry,
+                        index = index,
+                        lastIndex = clipList.entries.lastIndex,
+                        editsEnabled = editsEnabled,
+                        yes = yes,
+                        no = no,
+                        highlightMismatches = !state.batchMode,
+                    )
+                }
+            }
+        }
+        VerticalScrollbar(
+            adapter = rememberScrollbarAdapter(listScroll),
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+        )
         }
     }
 }
 
+/**
+ * Join vs separate export. The folder header and Advanced both call this, so both write `batchMode`.
+ * [showHint] stays off in the header, where the control is a single compact row.
+ */
 @Composable
-private fun ClipModeButton(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        colors = ButtonDefaults.outlinedButtonColors(
-            backgroundColor = if (selected) MaterialTheme.colors.primary.copy(alpha = 0.2f) else Color.Transparent,
-        ),
+internal fun ClipModeOptions(stateHolder: AppStateHolder, showHint: Boolean = true, fillWidth: Boolean = false) {
+    val state = stateHolder.state
+    val editsEnabled = !state.isBurning
+    val shape = RoundedCornerShape(6.dp)
+    val outline = MaterialTheme.colors.primary.copy(alpha = 0.55f)
+    Row(
+        modifier = Modifier
+            .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
+            .height(28.dp)
+            .clip(shape)
+            .border(1.dp, outline, shape),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        ClipModeSegment(
+            label = stringResource(Res.string.clips_mode_join),
+            selected = !state.batchMode,
+            enabled = editsEnabled,
+            onClick = { stateHolder.setBatchMode(false) },
+            limitWidth = !fillWidth,
+            modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
+        )
+        Box(Modifier.width(1.dp).fillMaxHeight().background(outline))
+        ClipModeSegment(
+            label = stringResource(Res.string.clips_mode_batch),
+            selected = state.batchMode,
+            enabled = editsEnabled,
+            onClick = { stateHolder.setBatchMode(true) },
+            limitWidth = !fillWidth,
+            modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
+        )
+    }
+    if (showHint && state.batchMode) {
+        Text(
+            text = stringResource(Res.string.clips_batch_hint),
+            style = MaterialTheme.typography.caption,
+            color = Color.Gray,
+        )
+    }
+}
+
+@Composable
+private fun ClipModeSegment(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    limitWidth: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val background = when {
+        !enabled -> Color.Transparent
+        selected -> MaterialTheme.colors.primary.copy(alpha = 0.16f)
+        else -> Color.Transparent
+    }
+    val color = when {
+        !enabled -> Color.Gray
+        selected -> MaterialTheme.colors.primary
+        else -> MaterialTheme.colors.onSurface
+    }
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .then(if (limitWidth) Modifier.widthIn(max = 240.dp) else Modifier)
+            .background(background)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = color)
     }
 }
 
@@ -229,7 +295,7 @@ private fun ClipRow(
     val borderColor = when {
         highlighted -> MaterialTheme.colors.error
         previewed -> MaterialTheme.colors.primary
-        else -> Color(0xFF2C2C2C)
+        else -> Color(0xFFDDE0E5)
     }
     val background = if (highlighted) MaterialTheme.colors.error.copy(alpha = 0.15f) else MaterialTheme.colors.surface
     val includeLabel = stringResource(Res.string.clips_include)
@@ -241,24 +307,12 @@ private fun ClipRow(
         modifier = Modifier
             .fillMaxWidth()
             .onSizeChanged { rowHeightPx.floatValue = it.height.toFloat() }
-            .clip(RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(6.dp))
             .background(background)
-            .border(1.dp, borderColor, RoundedCornerShape(4.dp))
-            .padding(6.dp),
+            .border(1.dp, borderColor, RoundedCornerShape(6.dp))
+            .padding(horizontal = 4.dp, vertical = 1.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        // Own line: every Walksnail file starts with "AvatarG", so a squeezed name reads the same on every row.
-        Text(
-            text = info.files.baseName,
-            style = MaterialTheme.typography.body2,
-            fontWeight = FontWeight.SemiBold,
-            color = if (entry.excluded) Color.Gray else MaterialTheme.colors.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(enabled = canPreview) { stateHolder.previewClip(entry.id) },
-        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -290,32 +344,81 @@ private fun ClipRow(
                 enabled = editsEnabled,
                 modifier = Modifier.semantics { contentDescription = includeLabel },
             )
-            Spacer(Modifier.weight(1f))
+            val summary = clipSummary(video, info.osd != null, info.srt != null, yes, no)
+            val nameColor = if (entry.excluded) Color.Gray else MaterialTheme.colors.onSurface
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(enabled = canPreview) { stateHolder.previewClip(entry.id) },
+            ) {
+                val nameWidth = maxWidth
+                if (nameWidth >= 220.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = info.files.baseName,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = nameColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = nameWidth * 0.42f),
+                        )
+                        Text(
+                            text = summary,
+                            fontSize = 11.sp,
+                            color = Color.Gray,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 8.dp).weight(1f),
+                        )
+                    }
+                } else {
+                    Column {
+                        Text(
+                            text = info.files.baseName,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = nameColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = summary,
+                            fontSize = 11.sp,
+                            color = Color.Gray,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.widthIn(max = 148.dp)) {
+                Checkbox(
+                    checked = entry.offset != null,
+                    onCheckedChange = { stateHolder.enableClipOffset(entry.id, it) },
+                    enabled = editsEnabled,
+                )
+                Text(
+                    stringResource(Res.string.clips_own_offset),
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             OutlinedButton(
                 onClick = { stateHolder.previewClip(entry.id) },
                 enabled = canPreview,
-                modifier = Modifier.height(28.dp),
+                modifier = Modifier.height(24.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    backgroundColor = if (previewed) MaterialTheme.colors.primary.copy(alpha = 0.15f) else Color.Transparent,
+                ),
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
             ) {
                 Text(stringResource(Res.string.clips_preview), fontSize = 11.sp, maxLines = 1)
             }
         }
-        Text(
-            text = clipSummary(video, info.osd != null, info.srt != null, yes, no),
-            style = MaterialTheme.typography.caption,
-            color = if (entry.excluded) Color.Gray else MaterialTheme.colors.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(
-                checked = entry.offset != null,
-                onCheckedChange = { stateHolder.enableClipOffset(entry.id, it) },
-                enabled = editsEnabled,
-            )
-            Text(stringResource(Res.string.clips_own_offset), style = MaterialTheme.typography.caption)
-        }
         entry.offset?.let { offset ->
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(start = 8.dp)) {
             ClipOffsetAxis(
                 label = stringResource(Res.string.clips_offset_x, offset.x),
                 enabled = editsEnabled,
@@ -326,6 +429,7 @@ private fun ClipRow(
                 enabled = editsEnabled,
                 onNudge = { delta -> stateHolder.setClipOffset(entry.id, nudgeOffset(offset, 0, delta)) },
             )
+            }
         }
         if (stateHolder.state.batchMode) {
             BatchJobCaption(stateHolder.state.batchJobs[entry.id])
@@ -427,7 +531,7 @@ private fun NudgeButton(label: String, description: String, enabled: Boolean, on
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.width(36.dp).height(28.dp).semantics { contentDescription = description },
+        modifier = Modifier.width(28.dp).height(24.dp).semantics { contentDescription = description },
         contentPadding = PaddingValues(0.dp),
     ) {
         Text(label, fontSize = 12.sp)
@@ -444,6 +548,7 @@ private fun DragHandle(
 ) {
     Text(
         text = "⋮⋮",
+        fontSize = 14.sp,
         color = if (enabled) MaterialTheme.colors.onSurface else Color.Gray,
         modifier = Modifier
             .semantics { contentDescription = label }
