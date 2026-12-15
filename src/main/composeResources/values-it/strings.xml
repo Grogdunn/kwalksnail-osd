@@ -138,8 +138,6 @@
     <string name="status_osd">OSD: %1$s</string>
     <string name="status_font">Font: %1$s</string>
     <string name="status_frame">Frame: %1$d</string>
-    <string name="status_video_summary">%1$dx%2$d @ %3$sfps</string>
-
     <string name="burn_starting">Avvio dell'export…</string>
     <string name="burn_saved">Salvato %1$s con %2$s</string>
     <string name="burn_saved_software_fallback">Salvato %1$s con %2$s (fallback software)</string>

@@ -138,8 +138,6 @@
     <string name="status_osd">OSD : %1$s</string>
     <string name="status_font">Police : %1$s</string>
     <string name="status_frame">Image : %1$d</string>
-    <string name="status_video_summary">%1$dx%2$d @ %3$sfps</string>
-
     <string name="burn_starting">Démarrage de l'export…</string>
     <string name="burn_saved">%1$s enregistré avec %2$s</string>
     <string name="burn_saved_software_fallback">%1$s enregistré avec %2$s (repli logiciel)</string>

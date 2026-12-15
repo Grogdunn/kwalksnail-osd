@@ -61,6 +61,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
@@ -1411,6 +1412,26 @@ private fun VideoPreviewAndControls(
 }
 
 @Composable
+private fun StatusCaption(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    fontWeight: FontWeight? = null,
+    overflow: TextOverflow = TextOverflow.Ellipsis,
+) {
+    Text(
+        text = text,
+        modifier = modifier,
+        style = MaterialTheme.typography.caption,
+        color = color,
+        fontWeight = fontWeight,
+        maxLines = 1,
+        softWrap = false,
+        overflow = overflow,
+    )
+}
+
+@Composable
 private fun StatusBar(
     stateHolder: AppStateHolder,
     modifier: Modifier = Modifier
@@ -1422,134 +1443,154 @@ private fun StatusBar(
         color = MaterialTheme.colors.surface,
         elevation = 4.dp
     ) {
+        // The message takes leftover width and ellipsizes. Speed and the frame counter are
+        // unweighted, so they keep their width; resolution, OSD and font ellipsize first.
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 12.dp)
+                .clipToBounds(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Stato operativo a sinistra
             Row(
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 when {
                     state.uiError != null -> {
-                        Text(
+                        StatusCaption(
                             state.uiError,
-                            style = MaterialTheme.typography.caption,
-                            color = MaterialTheme.colors.error,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
+                            color = MaterialTheme.colors.error,
                         )
                         TextButton(onClick = stateHolder::dismissUiError) {
-                            Text(stringResource(Res.string.status_dismiss), fontSize = 11.sp)
+                            Text(stringResource(Res.string.status_dismiss), fontSize = 11.sp, maxLines = 1)
                         }
                     }
 
                     state.isBurning -> {
                         CircularProgressIndicator(modifier = Modifier.height(12.dp).width(12.dp), strokeWidth = 2.dp)
-                        Text(state.burnMessage ?: stringResource(Res.string.status_exporting), style = MaterialTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        StatusCaption(
+                            state.burnMessage ?: stringResource(Res.string.status_exporting),
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
                     }
 
                     state.burnError != null -> {
-                        Text(stringResource(Res.string.status_export_error, state.burnError), style = MaterialTheme.typography.caption, color = MaterialTheme.colors.error, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        StatusCaption(
+                            stringResource(Res.string.status_export_error, state.burnError),
+                            color = MaterialTheme.colors.error,
+                        )
                     }
 
                     state.clipFolderError != null -> {
-                        Text(
+                        StatusCaption(
                             stringResource(Res.string.file_error, state.clipFolderError),
-                            style = MaterialTheme.typography.caption,
                             color = MaterialTheme.colors.error,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
                     state.isScanningClips -> {
                         CircularProgressIndicator(modifier = Modifier.height(12.dp).width(12.dp), strokeWidth = 2.dp)
-                        Text(stringResource(Res.string.status_scanning_clips), style = MaterialTheme.typography.caption)
+                        StatusCaption(
+                            stringResource(Res.string.status_scanning_clips),
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
                     }
 
                     state.clipList != null -> {
                         val list = state.clipList
-                        Text(
+                        StatusCaption(
                             stringResource(
                                 Res.string.status_folder_loaded,
                                 list.folder.displayName(),
                                 list.included().size,
                                 list.entries.size,
                             ),
-                            style = MaterialTheme.typography.caption,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
                     state.isParsingOsd -> {
                         CircularProgressIndicator(modifier = Modifier.height(12.dp).width(12.dp), strokeWidth = 2.dp)
-                        Text(stringResource(Res.string.status_parsing_osd), style = MaterialTheme.typography.caption)
+                        StatusCaption(
+                            stringResource(Res.string.status_parsing_osd),
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
                     }
 
                     state.osdError != null -> {
-                        Text(stringResource(Res.string.status_osd_error, state.osdError), style = MaterialTheme.typography.caption, color = MaterialTheme.colors.error)
+                        StatusCaption(
+                            stringResource(Res.string.status_osd_error, state.osdError),
+                            color = MaterialTheme.colors.error,
+                        )
                     }
 
                     state.fontError != null -> {
-                        Text(
+                        StatusCaption(
                             stringResource(Res.string.status_font_error, state.fontError),
-                            style = MaterialTheme.typography.caption,
                             color = MaterialTheme.colors.error,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
                     state.videoError != null -> {
-                        Text(
+                        StatusCaption(
                             stringResource(Res.string.status_video_error, state.videoError),
-                            style = MaterialTheme.typography.caption,
                             color = MaterialTheme.colors.error,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
                     state.selectedMp4 != null -> {
-                        Text(stringResource(Res.string.status_video_loaded, state.selectedMp4.fileName), style = MaterialTheme.typography.caption)
+                        StatusCaption(stringResource(Res.string.status_video_loaded, state.selectedMp4.fileName))
                     }
 
                     else -> {
-                        Text(stringResource(Res.string.status_ready), style = MaterialTheme.typography.caption, color = Color.Gray)
+                        StatusCaption(stringResource(Res.string.status_ready), color = Color.Gray)
                     }
                 }
             }
 
-            // Indicatori sintetici a destra
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                val videoStatus = state.videoInfo?.let {
-                    stringResource(Res.string.status_video_summary, it.width, it.height, "%.0f".format(it.frameRate))
-                } ?: stringResource(Res.string.status_no_video)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val videoInfo = state.videoInfo
                 val osdStatus = state.osd?.fcFirmware?.toString() ?: stringResource(Res.string.status_no_osd)
                 val fontStatus = when {
                     state.fontError != null -> stringResource(Res.string.status_font_error_short)
                     state.font != null -> stringResource(Res.string.status_font_ok)
                     else -> stringResource(Res.string.status_no_font)
                 }
+                val readoutGap = Modifier.padding(end = 16.dp)
 
-                Text(stringResource(Res.string.status_video, videoStatus), style = MaterialTheme.typography.caption, color = Color.Gray)
-                Text(stringResource(Res.string.status_osd, osdStatus), style = MaterialTheme.typography.caption, color = Color.Gray)
-                Text(
-                    stringResource(Res.string.status_font, fontStatus),
-                    style = MaterialTheme.typography.caption,
-                    color = if (state.fontError != null) MaterialTheme.colors.error else Color.Gray
+                StatusCaption(
+                    stringResource(
+                        Res.string.status_video,
+                        if (videoInfo != null) "${videoInfo.width}x${videoInfo.height}" else stringResource(Res.string.status_no_video),
+                    ),
+                    modifier = Modifier.weight(2f, fill = false).then(if (videoInfo == null) readoutGap else Modifier),
+                    color = Color.Gray,
                 )
-                Text(stringResource(Res.string.status_frame, state.selectedFrame.roundToInt()), style = MaterialTheme.typography.caption, fontWeight = FontWeight.Bold)
+                if (videoInfo != null) {
+                    // Unweighted, so the speed stays whole when the bar is narrow.
+                    StatusCaption(
+                        " @ ${"%.0f".format(videoInfo.frameRate)}fps",
+                        modifier = readoutGap,
+                        color = Color.Gray,
+                    )
+                }
+                StatusCaption(
+                    stringResource(Res.string.status_osd, osdStatus),
+                    modifier = Modifier.weight(1f, fill = false).then(readoutGap),
+                    color = Color.Gray,
+                )
+                StatusCaption(
+                    stringResource(Res.string.status_font, fontStatus),
+                    modifier = Modifier.weight(1f, fill = false).then(readoutGap),
+                    color = if (state.fontError != null) MaterialTheme.colors.error else Color.Gray,
+                )
+                StatusCaption(
+                    stringResource(Res.string.status_frame, state.selectedFrame.roundToInt()),
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }

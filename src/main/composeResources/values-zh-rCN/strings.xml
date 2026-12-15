@@ -106,7 +106,7 @@
     <string name="export_encoder_none">此 ffmpeg 没有可用的硬件编码器，导出将使用软件编码器。</string>
     <string name="export_encoder_unavailable">%1$s 不可用，导出将使用软件编码器。</string>
     <string name="export_cancel">取消</string>
-    <string name="export_burn">烧录</string>
+    <string name="export_burn">导出 OSD</string>
     <string name="preview_content_description">带 OSD 的视频预览</string>
     <string name="preview_no_frame">没有可用的帧</string>
     <string name="preview_need_files">加载 MP4 视频、OSD 文件和字体后即可预览和播放。</string>
@@ -131,7 +131,6 @@
     <string name="status_osd">OSD：%1$s</string>
     <string name="status_font">字体：%1$s</string>
     <string name="status_frame">帧：%1$d</string>
-    <string name="status_video_summary">%1$dx%2$d @ %3$sfps</string>
     <string name="burn_starting">正在开始导出…</string>
     <string name="burn_saved">已使用 %2$s 保存 %1$s</string>
     <string name="burn_saved_software_fallback">已使用 %2$s 保存 %1$s（软件回退）</string>
