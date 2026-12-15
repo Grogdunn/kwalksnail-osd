@@ -24,7 +24,6 @@ import dev.grogdunn.kwalksnailosd.osd.osdFrameAt
 import dev.grogdunn.kwalksnailosd.osd.osdPlaybackSpeedFactor
 import dev.grogdunn.kwalksnailosd.srt.SrtFile
 import dev.grogdunn.kwalksnailosd.srt.SrtOptions
-import dev.grogdunn.kwalksnailosd.srt.SrtOverlay
 import dev.grogdunn.kwalksnailosd.srt.srtCueAt
 import dev.grogdunn.kwalksnailosd.uiText
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -312,35 +311,22 @@ class OsdExporter(
         srt: SrtFile?,
         srtOptions: SrtOptions,
     ): BufferedImage {
-        val image = if (transparent) {
-            BufferedImage(videoInfo.width, videoInfo.height, BufferedImage.TYPE_INT_ARGB)
-        } else {
-            BufferedImage(videoInfo.width, videoInfo.height, BufferedImage.TYPE_3BYTE_BGR).also { filled ->
-                val graphics = filled.createGraphics()
-                try {
-                    graphics.color = settings.chromaColor
-                    graphics.fillRect(0, 0, filled.width, filled.height)
-                } finally {
-                    graphics.dispose()
-                }
-            }
-        }
         val videoTimeMillis = frameIndex / videoInfo.frameRate * 1000.0
-        val osdFrame = osdFrameAt(osd.frames, videoTimeMillis, speedFactor)
-        if (osdFrame != null) {
-            osdRenderer.renderInPlace(
-                image,
-                osdFrame,
-                font,
-                offsetX = settings.offsetX,
-                offsetY = settings.offsetY,
-                // Chroma key only: bicubic edges would blend into the key color and leave a fringe after keying.
-                nearestNeighbor = !transparent,
-            )
-        }
-        val cue = srt?.let { srtCueAt(it.cues, videoTimeMillis)?.data }
-        if (cue != null) SrtOverlay.draw(image, cue, srtOptions, antialias = transparent)
-        return image
+        return renderOsdLayer(
+            renderer = osdRenderer,
+            width = videoInfo.width,
+            height = videoInfo.height,
+            osdFrame = osdFrameAt(osd.frames, videoTimeMillis, speedFactor),
+            font = font,
+            offsetX = settings.offsetX,
+            offsetY = settings.offsetY,
+            // Chroma key only: bicubic edges would blend into the key color and leave a fringe after keying.
+            nearestNeighbor = !transparent,
+            srtData = srt?.let { srtCueAt(it.cues, videoTimeMillis)?.data },
+            srtOptions = srtOptions,
+            srtAntialias = transparent,
+            background = if (transparent) null else settings.chromaColor,
+        )
     }
 
     private fun startChromaEncoder(
