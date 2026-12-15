@@ -197,7 +197,7 @@
     <string name="osd_export_mode_prores">ProRes 4444</string>
     <string name="osd_export_mode_vp9">VP9 透明</string>
     <string name="osd_export_mode_png">PNG 序列</string>
-    <string name="osd_export_button">导出 OSD</string>
+    <string name="osd_export_button">仅导出 OSD</string>
     <string name="osd_export_choose_color">选择颜色…</string>
     <string name="osd_export_choose_color_title">选择色键颜色</string>
     <string name="osd_export_png_estimate">预计大小：%1$s</string>

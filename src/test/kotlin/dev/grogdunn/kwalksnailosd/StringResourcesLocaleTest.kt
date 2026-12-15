@@ -43,8 +43,10 @@ class StringResourcesLocaleTest {
     fun simplifiedChinesePrimaryExportIsTheRequestedLabel() {
         val catalog = readCatalog(Path.of("src", "main", "composeResources", "values-zh-rCN"))
         assertEquals("导出 OSD", catalog.strings.getValue("export_burn_primary"))
+        assertEquals("仅导出 OSD", catalog.strings.getValue("osd_export_button"))
         assertEquals("烧录", catalog.strings.getValue("osd_export_mode_burn"))
         assertTrue(catalog.strings.getValue("export_burn_primary") != catalog.strings.getValue("osd_export_mode_burn"))
+        assertTrue(catalog.strings.getValue("export_burn_primary") != catalog.strings.getValue("osd_export_button"))
     }
 
     private fun readCatalog(directory: Path): Catalog {
