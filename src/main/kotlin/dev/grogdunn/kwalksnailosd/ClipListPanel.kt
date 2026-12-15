@@ -10,11 +10,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.TextButton
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.Checkbox
@@ -75,7 +79,6 @@ import dev.grogdunn.kwalksnailosd.generated.resources.clips_own_offset
 import dev.grogdunn.kwalksnailosd.generated.resources.clips_preview
 import dev.grogdunn.kwalksnailosd.generated.resources.clips_resolution
 import dev.grogdunn.kwalksnailosd.generated.resources.clips_restore_order
-import dev.grogdunn.kwalksnailosd.generated.resources.clips_total_duration
 import dev.grogdunn.kwalksnailosd.generated.resources.clips_yes
 import dev.grogdunn.kwalksnailosd.generated.resources.file_error
 import org.jetbrains.compose.resources.stringResource
@@ -88,39 +91,7 @@ internal fun ClipListPanel(stateHolder: AppStateHolder) {
     val yes = stringResource(Res.string.clips_yes)
     val no = stringResource(Res.string.clips_no)
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            ClipModeButton(
-                label = stringResource(Res.string.clips_mode_join),
-                selected = !state.batchMode,
-                enabled = editsEnabled,
-                onClick = { stateHolder.setBatchMode(false) },
-            )
-            ClipModeButton(
-                label = stringResource(Res.string.clips_mode_batch),
-                selected = state.batchMode,
-                enabled = editsEnabled,
-                onClick = { stateHolder.setBatchMode(true) },
-            )
-        }
-        if (state.batchMode) {
-            Text(
-                text = stringResource(Res.string.clips_batch_hint),
-                style = MaterialTheme.typography.caption,
-                color = Color.Gray,
-            )
-        }
-        OutlinedButton(
-            onClick = stateHolder::restoreClipOrder,
-            enabled = editsEnabled,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(Res.string.clips_restore_order), fontSize = 12.sp)
-        }
-        Text(
-            text = stringResource(Res.string.clips_total_duration, formatDuration(clipList.totalDuration())),
-            style = MaterialTheme.typography.caption,
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
         if (!state.batchMode && clipList.mismatch().resolution) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Checkbox(
@@ -143,40 +114,89 @@ internal fun ClipListPanel(stateHolder: AppStateHolder) {
                 color = MaterialTheme.colors.error,
             )
         }
-        Text(
-            text = listOf(
-                stringResource(Res.string.clips_column_resolution),
-                stringResource(Res.string.clips_column_fps),
-                stringResource(Res.string.clips_column_duration),
-                stringResource(Res.string.clips_column_osd),
-                stringResource(Res.string.clips_column_srt),
-            ).joinToString(" · "),
-            style = MaterialTheme.typography.caption,
-            color = Color.Gray,
-        )
-        clipList.entries.forEachIndexed { index, entry ->
-            key(entry.id) {
-                ClipRow(
-                    stateHolder = stateHolder,
-                    clipList = clipList,
-                    entry = entry,
-                    index = index,
-                    lastIndex = clipList.entries.lastIndex,
-                    editsEnabled = editsEnabled,
-                    yes = yes,
-                    no = no,
-                    highlightMismatches = !state.batchMode,
-                )
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = listOf(
+                    stringResource(Res.string.clips_column_resolution),
+                    stringResource(Res.string.clips_column_fps),
+                    stringResource(Res.string.clips_column_duration),
+                    stringResource(Res.string.clips_column_osd),
+                    stringResource(Res.string.clips_column_srt),
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.caption,
+                color = Color.Gray,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                onClick = stateHolder::restoreClipOrder,
+                enabled = editsEnabled,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+            ) {
+                Text(stringResource(Res.string.clips_restore_order), fontSize = 12.sp, maxLines = 1)
+            }
+        }
+        // Own scroll so a long folder does not push the preview and Export far down the page.
+        Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 330.dp).verticalScroll(rememberScrollState()),
+        ) {
+            clipList.entries.forEachIndexed { index, entry ->
+                key(entry.id) {
+                    ClipRow(
+                        stateHolder = stateHolder,
+                        clipList = clipList,
+                        entry = entry,
+                        index = index,
+                        lastIndex = clipList.entries.lastIndex,
+                        editsEnabled = editsEnabled,
+                        yes = yes,
+                        no = no,
+                        highlightMismatches = !state.batchMode,
+                    )
+                }
             }
         }
     }
 }
 
+/** Join vs separate export for a folder or a multi-file pick. */
 @Composable
-private fun ClipModeButton(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+internal fun ClipModeOptions(stateHolder: AppStateHolder) {
+    val state = stateHolder.state
+    val editsEnabled = !state.isBurning
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        ClipModeButton(
+            label = stringResource(Res.string.clips_mode_join),
+            selected = !state.batchMode,
+            enabled = editsEnabled,
+            onClick = { stateHolder.setBatchMode(false) },
+            modifier = Modifier.weight(1f),
+        )
+        ClipModeButton(
+            label = stringResource(Res.string.clips_mode_batch),
+            selected = state.batchMode,
+            enabled = editsEnabled,
+            onClick = { stateHolder.setBatchMode(true) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+    if (state.batchMode) {
+        Text(
+            text = stringResource(Res.string.clips_batch_hint),
+            style = MaterialTheme.typography.caption,
+            color = Color.Gray,
+        )
+    }
+}
+
+@Composable
+private fun ClipModeButton(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
+        modifier = modifier,
         colors = ButtonDefaults.outlinedButtonColors(
             backgroundColor = if (selected) MaterialTheme.colors.primary.copy(alpha = 0.2f) else Color.Transparent,
         ),
@@ -229,7 +249,7 @@ private fun ClipRow(
     val borderColor = when {
         highlighted -> MaterialTheme.colors.error
         previewed -> MaterialTheme.colors.primary
-        else -> Color(0xFF2C2C2C)
+        else -> Color(0xFFDDE0E5)
     }
     val background = if (highlighted) MaterialTheme.colors.error.copy(alpha = 0.15f) else MaterialTheme.colors.surface
     val includeLabel = stringResource(Res.string.clips_include)
@@ -241,24 +261,12 @@ private fun ClipRow(
         modifier = Modifier
             .fillMaxWidth()
             .onSizeChanged { rowHeightPx.floatValue = it.height.toFloat() }
-            .clip(RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(6.dp))
             .background(background)
-            .border(1.dp, borderColor, RoundedCornerShape(4.dp))
-            .padding(6.dp),
+            .border(1.dp, borderColor, RoundedCornerShape(6.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        // Own line: every Walksnail file starts with "AvatarG", so a squeezed name reads the same on every row.
-        Text(
-            text = info.files.baseName,
-            style = MaterialTheme.typography.body2,
-            fontWeight = FontWeight.SemiBold,
-            color = if (entry.excluded) Color.Gray else MaterialTheme.colors.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(enabled = canPreview) { stateHolder.previewClip(entry.id) },
-        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -290,32 +298,49 @@ private fun ClipRow(
                 enabled = editsEnabled,
                 modifier = Modifier.semantics { contentDescription = includeLabel },
             )
-            Spacer(Modifier.weight(1f))
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(enabled = canPreview) { stateHolder.previewClip(entry.id) },
+            ) {
+                Text(
+                    text = info.files.baseName,
+                    style = MaterialTheme.typography.body2,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (entry.excluded) Color.Gray else MaterialTheme.colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = clipSummary(video, info.osd != null, info.srt != null, yes, no),
+                    style = MaterialTheme.typography.caption,
+                    color = if (entry.excluded) Color.Gray else MaterialTheme.colors.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.widthIn(max = 190.dp)) {
+                Checkbox(
+                    checked = entry.offset != null,
+                    onCheckedChange = { stateHolder.enableClipOffset(entry.id, it) },
+                    enabled = editsEnabled,
+                )
+                Text(stringResource(Res.string.clips_own_offset), style = MaterialTheme.typography.caption, maxLines = 2)
+            }
             OutlinedButton(
                 onClick = { stateHolder.previewClip(entry.id) },
                 enabled = canPreview,
-                modifier = Modifier.height(28.dp),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                modifier = Modifier.height(30.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    backgroundColor = if (previewed) MaterialTheme.colors.primary.copy(alpha = 0.15f) else Color.Transparent,
+                ),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
             ) {
                 Text(stringResource(Res.string.clips_preview), fontSize = 11.sp, maxLines = 1)
             }
         }
-        Text(
-            text = clipSummary(video, info.osd != null, info.srt != null, yes, no),
-            style = MaterialTheme.typography.caption,
-            color = if (entry.excluded) Color.Gray else MaterialTheme.colors.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(
-                checked = entry.offset != null,
-                onCheckedChange = { stateHolder.enableClipOffset(entry.id, it) },
-                enabled = editsEnabled,
-            )
-            Text(stringResource(Res.string.clips_own_offset), style = MaterialTheme.typography.caption)
-        }
         entry.offset?.let { offset ->
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(start = 8.dp)) {
             ClipOffsetAxis(
                 label = stringResource(Res.string.clips_offset_x, offset.x),
                 enabled = editsEnabled,
@@ -326,6 +351,7 @@ private fun ClipRow(
                 enabled = editsEnabled,
                 onNudge = { delta -> stateHolder.setClipOffset(entry.id, nudgeOffset(offset, 0, delta)) },
             )
+            }
         }
         if (stateHolder.state.batchMode) {
             BatchJobCaption(stateHolder.state.batchJobs[entry.id])

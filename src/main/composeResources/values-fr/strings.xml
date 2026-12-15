@@ -111,7 +111,6 @@
     <string name="export_encoder_none">Aucun encodeur matériel ne fonctionne avec ce ffmpeg. L'export utilise l'encodeur logiciel.</string>
     <string name="export_encoder_unavailable">%1$s n'est pas utilisable. L'export utilise l'encodeur logiciel.</string>
     <string name="export_cancel">Annuler</string>
-    <string name="export_burn">Burn</string>
 
     <string name="preview_content_description">Aperçu vidéo avec OSD</string>
     <string name="preview_no_frame">Aucune image disponible</string>
@@ -239,7 +238,6 @@
     <string name="folder_chooser_no_videos">Aucune vidéo MP4</string>
     <string name="step_source">1 · Fichiers source</string>
     <string name="step_font">2 · Police OSD</string>
-    <string name="step_export">3 · Export</string>
     <string name="menu_settings">Paramètres</string>
     <string name="menu_language">Langue</string>
     <string name="language_system">Langue du système</string>
@@ -295,4 +293,17 @@
     <string name="save_replace_existing">%1$s existe déjà. Le remplacer ?</string>
     <string name="quit_while_burning_title">Exportation en cours</string>
     <string name="quit_while_burning_message">Une exportation est encore en cours. Quitter et l'abandonner ?</string>
+    <string name="source_drop_title">Déposez une vidéo DVR ici</string>
+    <string name="source_drop_hint">Les fichiers .osd et .srt situés à côté de la vidéo sont chargés automatiquement.</string>
+    <string name="source_open_video">Ouvrir une vidéo…</string>
+    <string name="clips_show_list">Afficher les clips</string>
+    <string name="clips_hide_list">Masquer les clips</string>
+    <string name="font_manage">Gérer les polices</string>
+    <string name="output_summary_title">Sortie</string>
+    <string name="output_summary_osd_only">OSD seul : %1$s</string>
+    <string name="output_change">Modifier les réglages de sortie…</string>
+    <string name="export_burn_primary">Exporter la vidéo avec l'OSD</string>
+    <string name="advanced_hint">Résolution, codec, débit, encodeur, export OSD seul, position et synchronisation de l'OSD, incrustation SRT, assemblage des clips et détails techniques.</string>
+    <string name="advanced_osd_title">Position et synchronisation de l'OSD</string>
+    <string name="advanced_clips_title">Plusieurs clips</string>
 </resources>
