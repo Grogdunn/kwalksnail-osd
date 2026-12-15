@@ -7,9 +7,9 @@ plugins {
 }
 
 group = "dev.grogdunn.kwalksnailosd"
-version = "1.3.2"
+version = "1.4.0"
 
-val appPackageVersion = (findProperty("appVersion") as String?) ?: "1.3.2"
+val appPackageVersion = (findProperty("appVersion") as String?) ?: "1.4.0"
 
 repositories {
     mavenCentral()

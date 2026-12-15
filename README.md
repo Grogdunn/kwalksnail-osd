@@ -47,7 +47,7 @@ OSD fonts are PNG atlases, the same kind that Betaflight, INAV, and similar tool
 
 English is the fallback when the language is not one of those six. The Simplified Chinese text has not been reviewed by a native speaker yet. Chinese needs a CJK system font: Windows and macOS have one; on Linux install for example `fonts-noto-cjk`.
 
-The window works in three steps: **1 · Source files**, **2 · OSD font**, **3 · Export**. Export shows the output resolution and a one-line summary of codec, encoder, and bitrate. A saved OSD offset other than 0, 0 is shown there too, with **Reset**; turning advanced options off goes back to a normal burn. **Show advanced options** (or **Settings → Advanced options**) opens the export mode, the OSD offset, the speed correction, the codec, the bitrate, and the encoder. The SRT controls appear when an `.srt` is open or advanced options are on.
+The window is one scrolling column: **1 · Source files**, the preview, then **2 · OSD font** beside an **Output** summary. The export button stays pinned at the bottom. The Output summary shows the output resolution and a one-line summary of codec, encoder, and bitrate. A saved OSD offset other than 0, 0 is shown there too, with **Reset**; turning advanced options off goes back to a normal burn. **Change output settings…**, **Show advanced options**, or **Settings → Advanced options** opens the export mode, the OSD offset, the speed correction, the codec, the bitrate, and the encoder. The SRT controls appear when an `.srt` is open or advanced options are on.
 
 ## Fonts
 
@@ -95,7 +95,7 @@ For H.264 the app prefers `libx264` when the chosen binary has it, and otherwise
 
 ## OSD only
 
-The mode row sits above the codec. **Burn** writes the video with the OSD on it. The other modes draw the OSD on an empty frame for the length of the open video, or of the first included clip when a folder is open. Batch mode does not offer this export.
+The **Mode** row is in **OSD position and timing**, under advanced options. **Burn** writes the video with the OSD on it. The other modes draw the OSD on an empty frame for the length of the open video, or of the first included clip when a folder is open. Batch mode does not offer this export.
 
 - **Chroma key** fills the frame with a color you choose. Magenta is the default. Glyphs and the SRT line are drawn with hard edges, so a keyer can drop the background.
 - **ProRes 4444** writes a `.mov` with an alpha channel.
@@ -120,25 +120,25 @@ The file is written to a temporary file and moved into place, so a crash does no
 
 ## Screenshots
 
-Simple mode with a folder open. The library font was picked for the Betaflight `.osd` and the 1080p output; the bitrate follows the source.
+One video open. Source files are at the top, the preview is below them, and **Export video with OSD** stays at the bottom. The font and the output summary follow the preview further down.
 
-![Simple mode with automatic font and 1080p output](docs/screenshots/simple-mode.png)
+![Main window with one video open](docs/screenshots/main-window.png)
 
-Advanced options: codec, automatic bitrate, and encoder, each with a short explanation.
+A folder of clips, with the clip list expanded. The join or separate choice sits in the folder header, and the list shows about two and a half compact rows with its own scroll.
 
-![Advanced export options](docs/screenshots/advanced-options.png)
+![Folder mode with the clip list expanded](docs/screenshots/folder-mode.png)
 
-The same window in Simplified Chinese, chosen from Settings → Language.
+Advanced options, top: the OSD font and the output summary, then output resolution, codec, automatic bitrate, and encoder on the left, and the export mode, OSD offset, and speed correction on the right.
 
-![Interface in Simplified Chinese](docs/screenshots/language-zh-cn.png)
+![Advanced options: output, OSD position and timing](docs/screenshots/advanced-options.png)
 
-The main window with no video open. Source files are on the left, the empty preview is in the center, and the SRT controls are on the right.
+Advanced options, bottom: video and OSD details, and the SRT position, scale, and fields.
 
-![Walksnail OSD main window, no video open](docs/screenshots/main-window.png)
+![Advanced options: video and OSD details and SRT data](docs/screenshots/advanced-options-details.png)
 
-The same window, scrolled to the export modes. Chroma key, ProRes 4444, VP9 alpha, and a PNG sequence sit next to Burn. MCS, SNR, and temperature are the debug SRT fields.
+The export modes in **OSD position and timing**: Burn, chroma key, ProRes 4444, VP9 alpha, and a PNG sequence.
 
-![OSD-only export modes and debug SRT fields](docs/screenshots/export-modes.png)
+![OSD-only export modes](docs/screenshots/export-modes.png)
 
 ## Download
 
