@@ -35,6 +35,8 @@ data class BurnResult(
     val framesWritten: Int,
     val usedSoftwareFallback: Boolean,
     val fallbackDetail: String? = null,
+    /** Composite path and encoder, e.g. "cuda overlay + hevc_nvenc". Null when not applicable. */
+    val renderPath: String? = null,
 )
 
 fun outputNameFor(input: Path): String = "${input.nameWithoutExtension}_with_osd.mp4"

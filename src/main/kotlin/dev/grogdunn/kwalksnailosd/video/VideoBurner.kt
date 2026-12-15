@@ -43,6 +43,34 @@ class VideoBurner(
         onPreviewFrame: PreviewFrameCallback? = null,
         copyAudio: Boolean? = null,
         scaleTo: VideoSize? = null,
+        /** Name shown in the timing log when [output] is an intermediate file, e.g. a clip of a joined burn. */
+        logName: String? = null,
+    ): BurnResult = logger.logRenderTime(
+        output = output,
+        name = logName,
+        path = { it.renderPath ?: it.encoderName },
+        frames = { it.framesWritten },
+    ) {
+        burnTimed(
+            input, output, videoInfo, osd, font, settings, onProgress, isCancelled,
+            srt, srtOptions, onPreviewFrame, copyAudio, scaleTo,
+        )
+    }
+
+    private fun burnTimed(
+        input: Path,
+        output: Path,
+        videoInfo: VideoInfo,
+        osd: Osd,
+        font: Font,
+        settings: BurnSettings,
+        onProgress: (BurnProgress) -> Unit,
+        isCancelled: () -> Boolean,
+        srt: SrtFile?,
+        srtOptions: SrtOptions,
+        onPreviewFrame: PreviewFrameCallback?,
+        copyAudio: Boolean?,
+        scaleTo: VideoSize?,
     ): BurnResult {
         val requestedSize = scaleTo ?: settings.outputResolution.targetSize(videoInfo.width, videoInfo.height)
         return burnScaled(

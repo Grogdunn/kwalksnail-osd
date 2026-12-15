@@ -271,7 +271,8 @@ class OverlayBurn(
                 ffmpeg, input, concat, graph, output, videoInfo, encoder, frameCount,
                 device, scale, copyAudio, bitrateMbps,
             )
-            return runCommand(device, command)
+            val result = runCommand(device, command)
+            return result.copy(renderPath = "$kind overlay + ${result.encoderName}")
         }
 
         private fun runCommand(device: OverlayDevice, command: List<String>): BurnResult {

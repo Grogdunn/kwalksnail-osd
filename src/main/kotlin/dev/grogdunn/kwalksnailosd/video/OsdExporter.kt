@@ -55,6 +55,28 @@ class OsdExporter(
         isCancelled: () -> Boolean = { false },
         srt: SrtFile? = null,
         srtOptions: SrtOptions = SrtOptions(),
+    ): BurnResult = logger.logRenderTime(
+        output = output,
+        label = "OSD export",
+        path = { settings.mode.name.lowercase() + " + " + it.encoderName },
+        frames = { it.framesWritten },
+    ) {
+        exportTimed(
+            videoInfo, osd, font, settings, output, onProgress, onPreviewFrame, isCancelled, srt, srtOptions,
+        )
+    }
+
+    private fun exportTimed(
+        videoInfo: VideoInfo,
+        osd: Osd,
+        font: Font,
+        settings: OsdExportSettings,
+        output: Path,
+        onProgress: (BurnProgress) -> Unit,
+        onPreviewFrame: PreviewFrameCallback?,
+        isCancelled: () -> Boolean,
+        srt: SrtFile?,
+        srtOptions: SrtOptions,
     ): BurnResult {
         validate(videoInfo, osd, settings)
         val expectedFrames = expectedFrameCount(videoInfo)

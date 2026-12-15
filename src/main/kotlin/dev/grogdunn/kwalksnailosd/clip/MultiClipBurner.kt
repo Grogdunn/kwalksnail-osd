@@ -25,6 +25,8 @@ import dev.grogdunn.kwalksnailosd.video.VideoCodec
 import dev.grogdunn.kwalksnailosd.video.VideoInfo
 import dev.grogdunn.kwalksnailosd.video.VideoSize
 import dev.grogdunn.kwalksnailosd.video.forBundledFfmpeg
+import dev.grogdunn.kwalksnailosd.video.logRenderTime
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import java.awt.image.BufferedImage
 import java.nio.file.Files
@@ -48,6 +50,9 @@ class MultiClipBurner(
     private val ffmpeg: Path,
     private val videoBurner: VideoBurner = VideoBurner(ffmpeg),
 ) {
+    private val logger = KotlinLogging.logger {}
+    private val burnedPaths = mutableListOf<String>()
+
     fun burn(
         clips: List<PreparedClip>,
         font: Font,
@@ -58,7 +63,29 @@ class MultiClipBurner(
         isCancelled: () -> Boolean = { false },
         srtOptions: SrtOptions = SrtOptions(),
         targetSize: VideoSize? = null,
+    ): BurnResult = logger.logRenderTime(
+        output = output,
+        path = { result ->
+            val paths = (burnedPaths.distinct() + result.encoderName.takeIf { burnedPaths.isEmpty() }).filterNotNull()
+            "join, " + paths.joinToString(", ")
+        },
+        frames = { it.framesWritten },
+    ) {
+        burnTimed(clips, font, settings, output, onProgress, onPreviewFrame, isCancelled, srtOptions, targetSize)
+    }
+
+    private fun burnTimed(
+        clips: List<PreparedClip>,
+        font: Font,
+        settings: BurnSettings,
+        output: Path,
+        onProgress: (BurnProgress) -> Unit,
+        onPreviewFrame: (clipIndex: Int, frameIndex: Int, image: BufferedImage) -> Unit,
+        isCancelled: () -> Boolean,
+        srtOptions: SrtOptions,
+        targetSize: VideoSize?,
     ): BurnResult {
+        burnedPaths.clear()
         validate(clips, targetSize)
         throwIfCancelled(isCancelled)
         val workDir = createWorkDir(output)
@@ -86,8 +113,10 @@ class MultiClipBurner(
                     onPreviewFrame = { frameIndex, image -> onPreviewFrame(index, frameIndex, image) },
                     copyAudio = false,
                     scaleTo = targetSize,
+                    logName = "${clip.video.fileName} (clip ${index + 1}/${clips.size} of ${output.fileName})",
                 )
                 burned.add(result)
+                burnedPaths.add(result.renderPath ?: result.encoderName)
                 videos.add(tempVideo)
             }
             throwIfCancelled(isCancelled)
