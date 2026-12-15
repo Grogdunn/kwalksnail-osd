@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.grogdunn.kwalksnailosd.clip.BatchJobState
@@ -84,7 +85,7 @@ import dev.grogdunn.kwalksnailosd.generated.resources.file_error
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun ClipListPanel(stateHolder: AppStateHolder) {
+internal fun ClipListPanel(stateHolder: AppStateHolder, listMaxHeight: Dp = 330.dp) {
     val state = stateHolder.state
     val clipList = state.clipList ?: return
     val editsEnabled = !state.isBurning
@@ -140,7 +141,7 @@ internal fun ClipListPanel(stateHolder: AppStateHolder) {
         // Own scroll so a long folder does not push the preview and Export far down the page.
         Column(
             verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth().heightIn(max = 330.dp).verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth().heightIn(max = listMaxHeight).verticalScroll(rememberScrollState()),
         ) {
             clipList.entries.forEachIndexed { index, entry ->
                 key(entry.id) {

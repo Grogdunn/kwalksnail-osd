@@ -292,7 +292,7 @@
     <string name="output_summary_title">输出</string>
     <string name="output_summary_osd_only">仅 OSD：%1$s</string>
     <string name="output_change">更改输出设置…</string>
-    <string name="export_burn_primary">导出带 OSD 的视频</string>
+    <string name="export_burn_primary">导出 OSD</string>
     <string name="advanced_hint">分辨率、编码格式、码率、编码器、仅导出 OSD、OSD 位置与时间、SRT 叠加、片段合并方式及技术详情。</string>
     <string name="advanced_osd_title">OSD 位置与时间</string>
     <string name="advanced_clips_title">多个片段</string>

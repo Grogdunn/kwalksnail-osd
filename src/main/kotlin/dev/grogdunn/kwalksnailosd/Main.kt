@@ -19,7 +19,9 @@ import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.launch
@@ -371,11 +373,15 @@ fun App(stateHolder: AppStateHolder = remember { AppStateHolder() }) {
         CompositionLocalProvider(LocalMinimumInteractiveComponentEnforcement provides false) {
         FileDropArea(stateHolder) {
             Column(modifier = Modifier.fillMaxSize().background(PAGE_BACKGROUND)) {
-                BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                     val viewportHeight = maxHeight
+                    val density = LocalDensity.current
                     val scrollState = rememberScrollState()
                     val scope = rememberCoroutineScope()
                     var advancedTop by remember { mutableStateOf(0) }
+                    var sourceHeight by remember { mutableStateOf(0.dp) }
+                    val loaded = state.bitmap != null || state.videoInfo != null || state.clipList != null
+                    val previewHeight = constrainedPreviewHeight(viewportHeight, sourceHeight, loaded)
                     Box(
                         modifier = Modifier.fillMaxSize().verticalScroll(scrollState),
                         contentAlignment = Alignment.TopCenter,
@@ -384,11 +390,17 @@ fun App(stateHolder: AppStateHolder = remember { AppStateHolder() }) {
                             modifier = Modifier
                                 .widthIn(max = 1100.dp)
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                                .padding(start = 20.dp, end = 20.dp, top = PreviewColumnTopPadding, bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(PreviewSectionGap),
                         ) {
-                            SourceSection(stateHolder)
-                            PreviewSection(stateHolder, viewportHeight)
+                            SourceSection(
+                                stateHolder,
+                                clipListMaxHeight(viewportHeight),
+                                Modifier.onSizeChanged { size ->
+                                    sourceHeight = with(density) { size.height.toDp() }
+                                },
+                            )
+                            PreviewSection(stateHolder, previewHeight)
                             Row(
                                 modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -419,7 +431,9 @@ fun App(stateHolder: AppStateHolder = remember { AppStateHolder() }) {
                 }
 
                 // Pinned outside the scroll so the one main action stays visible on short windows.
-                Surface(modifier = Modifier.fillMaxWidth(), color = PAGE_BACKGROUND, elevation = 6.dp) {
+                // A flat divider instead of elevation: the shadow painted over the last line of the scroll.
+                Divider(modifier = Modifier.fillMaxWidth().height(1.dp))
+                Surface(modifier = Modifier.fillMaxWidth(), color = PAGE_BACKGROUND, elevation = 0.dp) {
                     Box(contentAlignment = Alignment.TopCenter) {
                         Box(
                             Modifier.widthIn(max = 1100.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
@@ -499,7 +513,7 @@ internal fun Tip(text: String?, modifier: Modifier = Modifier, content: @Composa
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SourceSection(stateHolder: AppStateHolder) {
+private fun SourceSection(stateHolder: AppStateHolder, listMaxHeight: Dp, modifier: Modifier = Modifier) {
     val state = stateHolder.state
     var pathEntryOpen by remember { mutableStateOf(false) }
     val sourcesEnabled = !state.isBurning && !state.isScanningClips
@@ -520,7 +534,7 @@ private fun SourceSection(stateHolder: AppStateHolder) {
 
     if (empty) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
             border = BorderStroke(2.dp, MaterialTheme.colors.primary.copy(alpha = 0.45f)),
             color = MaterialTheme.colors.primary.copy(alpha = 0.04f),
@@ -548,7 +562,7 @@ private fun SourceSection(stateHolder: AppStateHolder) {
         return
     }
 
-    SectionCard(Modifier.fillMaxWidth()) {
+    SectionCard(modifier.fillMaxWidth()) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -563,7 +577,7 @@ private fun SourceSection(stateHolder: AppStateHolder) {
                 CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                 Text(stringResource(Res.string.status_scanning_clips), style = MaterialTheme.typography.body2)
             }
-            state.clipList != null -> ClipListSummary(stateHolder)
+            state.clipList != null -> ClipListSummary(stateHolder, listMaxHeight)
             else -> SingleClipChips(stateHolder)
         }
         state.clipFolderError?.let { Hint(stringResource(Res.string.file_error, it), MaterialTheme.colors.error) }
@@ -747,44 +761,76 @@ private fun FileChip(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ClipListSummary(stateHolder: AppStateHolder) {
+private fun ClipListSummary(stateHolder: AppStateHolder, listMaxHeight: Dp) {
     val state = stateHolder.state
     val list = state.clipList ?: return
     var expanded by remember { mutableStateOf(true) }
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            stringResource(Res.string.status_folder_loaded, list.folder.displayName(), list.included().size, list.entries.size),
-            style = MaterialTheme.typography.body2,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            stringResource(Res.string.clips_total_duration, formatDuration(list.totalDuration())),
-            style = MaterialTheme.typography.caption,
-            color = Color.Gray,
-        )
-        TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                (if (expanded) "▾ " else "▸ ") + stringResource(if (expanded) Res.string.clips_hide_list else Res.string.clips_show_list),
-                fontSize = 12.sp,
-                maxLines = 1,
+                stringResource(Res.string.status_folder_loaded, list.folder.displayName(), list.included().size, list.entries.size),
+                style = MaterialTheme.typography.body2,
+                fontWeight = FontWeight.SemiBold,
             )
+            Text(
+                stringResource(Res.string.clips_total_duration, formatDuration(list.totalDuration())),
+                style = MaterialTheme.typography.caption,
+                color = Color.Gray,
+            )
+            TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                Text(
+                    (if (expanded) "▾ " else "▸ ") + stringResource(if (expanded) Res.string.clips_hide_list else Res.string.clips_show_list),
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                )
+            }
         }
+        // Same batchMode state as the advanced group: one setter, two places to reach it.
+        ClipModeOptions(stateHolder)
+        if (expanded) ClipListPanel(stateHolder, listMaxHeight)
     }
-    if (expanded) ClipListPanel(stateHolder)
+}
+
+internal val PreviewColumnTopPadding = 16.dp
+internal val PreviewSectionGap = 14.dp
+internal val PreviewFrameControlsReserve = 56.dp
+internal val PreviewFontHeaderReserve = 72.dp
+internal val PreviewMinHeight = 92.dp
+internal const val PreviewPreferredLoadedFraction = 0.46f
+internal const val PreviewPreferredEmptyFraction = 0.30f
+internal val ClipListSourceChrome = 172.dp
+internal val ClipListMaxCap = 330.dp
+internal val ClipListMinHeight = 96.dp
+
+/**
+ * Preview image height for the scroll viewport above the pinned export bar.
+ * A loaded folder reports [sourceHeight] so the frame row and the font section title stay in view.
+ */
+internal fun constrainedPreviewHeight(viewport: Dp, sourceHeight: Dp, loaded: Boolean): Dp {
+    val preferred = viewport * if (loaded) PreviewPreferredLoadedFraction else PreviewPreferredEmptyFraction
+    if (!loaded || sourceHeight <= 0.dp) return preferred.coerceAtLeast(200.dp)
+    val available = viewport - PreviewColumnTopPadding - sourceHeight - PreviewSectionGap -
+        PreviewFrameControlsReserve - PreviewFontHeaderReserve
+    return available.coerceIn(PreviewMinHeight, maxOf(preferred, PreviewMinHeight))
+}
+
+/** Caps the clip list so a long folder cannot push the preview stack under the export bar. */
+internal fun clipListMaxHeight(viewport: Dp): Dp {
+    val room = viewport - PreviewColumnTopPadding - ClipListSourceChrome - PreviewSectionGap -
+        PreviewMinHeight - PreviewFrameControlsReserve - PreviewFontHeaderReserve
+    return room.coerceIn(ClipListMinHeight, ClipListMaxCap)
 }
 
 @Composable
-private fun PreviewSection(stateHolder: AppStateHolder, viewportHeight: Dp) {
+private fun PreviewSection(stateHolder: AppStateHolder, previewHeight: Dp) {
     val state = stateHolder.state
     val maxFrames = (state.videoInfo?.frameNumber?.toFloat() ?: 1.0f).coerceAtLeast(1.0f)
     val isControlsEnabled = state.videoInfo != null && state.osd != null && state.font != null
     // While burning the slider follows the burn and cannot be dragged.
     val canSeek = isControlsEnabled && !state.isBurning
-    val loaded = state.bitmap != null || state.videoInfo != null || state.clipList != null
-    val previewHeight = (viewportHeight * if (loaded) 0.46f else 0.3f).coerceAtLeast(200.dp)
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(

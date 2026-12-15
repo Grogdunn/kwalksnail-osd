@@ -39,6 +39,14 @@ class StringResourcesLocaleTest {
         }
     }
 
+    @Test
+    fun simplifiedChinesePrimaryExportIsTheRequestedLabel() {
+        val catalog = readCatalog(Path.of("src", "main", "composeResources", "values-zh-rCN"))
+        assertEquals("导出 OSD", catalog.strings.getValue("export_burn_primary"))
+        assertEquals("烧录", catalog.strings.getValue("osd_export_mode_burn"))
+        assertTrue(catalog.strings.getValue("export_burn_primary") != catalog.strings.getValue("osd_export_mode_burn"))
+    }
+
     private fun readCatalog(directory: Path): Catalog {
         val files = Files.list(directory).use { stream ->
             stream.filter { it.fileName.toString().endsWith(".xml") }.sorted().toList()
