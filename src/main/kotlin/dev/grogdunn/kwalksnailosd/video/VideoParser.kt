@@ -1,11 +1,15 @@
 package dev.grogdunn.kwalksnailosd.video
 
+import org.bytedeco.javacv.FFmpegFrameGrabber
+import org.bytedeco.javacv.Frame
 import org.bytedeco.javacv.FrameGrabber
 import org.bytedeco.javacv.Java2DFrameConverter
 import java.awt.image.BufferedImage
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
+
+private const val MAX_VIDEO_FRAME_GRABS = 32
 
 class VideoParser : AutoCloseable {
 
@@ -64,9 +68,19 @@ class VideoParser : AutoCloseable {
         val g = grabber ?: return null
         val safeFrame = frameNumber.coerceIn(0, (g.lengthInFrames - 1).coerceAtLeast(0))
         g.frameNumber = safeFrame
-        val frame = g.grab() ?: return null
-        return converter.convert(frame)
+        // grab() is the next packet. On a file with audio that packet is often audio,
+        // and the converter turns it into a null image, so the preview stays blank.
+        repeat(MAX_VIDEO_FRAME_GRABS) {
+            val frame = grabVideo(g) ?: return null
+            if (frame.hasImage()) {
+                converter.convert(frame)?.let { return it }
+            }
+        }
+        return null
     }
+
+    private fun grabVideo(grabber: FrameGrabber): Frame? =
+        if (grabber is FFmpegFrameGrabber) grabber.grabImage() else grabber.grab()
 
     @Synchronized
     fun getVideoFrame(mp4: Path, frameNumber: Int): BufferedImage? {
@@ -101,5 +115,10 @@ class VideoParser : AutoCloseable {
             converter.close()
         } catch (_: Exception) {}
     }
+}
+
+private fun Frame.hasImage(): Boolean {
+    val buffers = image ?: return false
+    return buffers.isNotEmpty() && buffers[0] != null
 }
 
