@@ -280,8 +280,7 @@ class VideoBurnTest {
         renderTestSrc(ffmpeg, input, width = 320, height = 180, fps = 10, seconds = 2, withAudio = false)
         val videoInfo = VideoParser().use { it.getVideoInfo(input) }
         val output = directory.resolve("clip_with_osd.mp4")
-        // Like a source that breaks mid-file: the decoder hands over 5 whole frames, then exits with an error.
-        val frameBytes = 320 * 180 * 3
+        // A source that dies mid-burn: ffmpeg reports 5 frames and then exits with an error.
         val wrapper = directory.resolve("ffmpeg")
         Files.writeString(
             wrapper,
@@ -289,7 +288,11 @@ class VideoBurnTest {
             #!/bin/sh
             export LD_LIBRARY_PATH='${ffmpeg.toAbsolutePath().parent}'
             case " ${'$'}* " in
-              *" -fps_mode cfr "*) '${ffmpeg.toAbsolutePath()}' "${'$'}@" | head -c ${5 * frameBytes}; exit 1 ;;
+              *filter_complex*)
+                printf 'frame=5\nprogress=continue\n'
+                echo 'Error while decoding stream' >&2
+                exit 1
+                ;;
             esac
             exec '${ffmpeg.toAbsolutePath()}' "${'$'}@"
             """.trimIndent(),
