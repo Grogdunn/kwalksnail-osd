@@ -119,7 +119,14 @@ fun overlayCommand(
     }
     args += listOf("-filter_complex_script", graph.toString(), "-map", "[outv]")
     if (copyAudio) args += listOf("-map", "0:a:0", "-c:a", "copy")
-    args += encoderOutputArgs(encoder.copy(videoFilter = null), bitrateMbps, includeFileArgs = true)
+    // -pix_fmt after CUDA frames makes ffmpeg insert a software scale the CUDA graph cannot feed.
+    // scale_cuda=format=nv12 already sets the encoder input. Profile and container tags stay.
+    val outputEncoder = if (device == OverlayDevice.Cuda) {
+        encoder.copy(videoFilter = null, pixelFormat = null)
+    } else {
+        encoder.copy(videoFilter = null)
+    }
+    args += encoderOutputArgs(outputEncoder, bitrateMbps, includeFileArgs = true)
     args += listOf("-frames:v", frameCount.toString(), output.toString())
     return args
 }

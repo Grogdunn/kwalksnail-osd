@@ -138,19 +138,35 @@ class OverlayBurnTest {
         assertTrue(cpu.contains("-progress"))
         assertEquals(listOf("-map", "0:a:0", "-c:a", "copy").joinToString(" "), cpu.windowed(4).first { it[0] == "-map" && it.getOrNull(1) == "0:a:0" }.joinToString(" "))
         assertFalse(cpu.contains("-hwaccel"))
+        assertTrue(cpu.contains("-pix_fmt"))
         val graph = overlayFilterGraph(OverlayDevice.Cpu, 10.0, 320, 180, scale = true, afterOverlay = "format=nv12,hwupload=extra_hw_frames=64")
         assertTrue(graph.contains("overlay=format=rgb"), graph)
         assertTrue(graph.contains("pad=320:180"), graph)
         assertTrue(graph.contains("hwupload=extra_hw_frames=64"), graph)
 
-        val cuda = overlayCommand(
-            ffmpeg, Path.of("in.mp4"), Path.of("osd.ffconcat"), Path.of("graph.txt"), Path.of("out.mp4"),
-            info, recipe.copy(name = "h264_nvenc", hardware = true, kind = HardwareKind.Nvenc),
-            frameCount = 10, device = OverlayDevice.Cuda, scale = false, copyAudio = false, bitrateMbps = 8,
+        val nvenc = EncoderRecipe(
+            name = "h264_nvenc",
+            hardware = true,
+            kind = HardwareKind.Nvenc,
+            pixelFormat = "nv12",
+            rateControl = RateControl.NvencVbr,
+            extraArgs = listOf("-profile:v", "high"),
+            fileArgs = listOf("-tag:v", "hvc1"),
         )
-        assertTrue(cuda.contains("-hwaccel"))
-        assertTrue(cuda.contains("cuda"))
-        assertFalse(cuda.contains("0:a:0"))
+        for (name in listOf("h264_nvenc", "hevc_nvenc")) {
+            val cuda = overlayCommand(
+                ffmpeg, Path.of("in.mp4"), Path.of("osd.ffconcat"), Path.of("graph.txt"), Path.of("out.mp4"),
+                info, nvenc.copy(name = name),
+                frameCount = 10, device = OverlayDevice.Cuda, scale = false, copyAudio = false, bitrateMbps = 8,
+            )
+            assertTrue(cuda.contains("-hwaccel"), name)
+            assertTrue(cuda.contains("cuda"), name)
+            assertFalse(cuda.contains("-pix_fmt"), cuda.joinToString(" "))
+            assertFalse(cuda.contains("-vf"), name)
+            assertTrue(cuda.contains("-profile:v"), name)
+            assertTrue(cuda.contains("-tag:v"), name)
+            assertFalse(cuda.contains("0:a:0"), name)
+        }
         val cudaGraph = overlayFilterGraph(OverlayDevice.Cuda, 60.0, 1920, 1080, scale = false, afterOverlay = null)
         assertTrue(cudaGraph.contains("hwupload_cuda"), cudaGraph)
         assertTrue(cudaGraph.contains("overlay_cuda"), cudaGraph)
