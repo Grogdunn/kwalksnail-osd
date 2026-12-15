@@ -238,8 +238,9 @@
     <string name="folder_chooser_videos">MP4-Videos hier</string>
     <string name="folder_chooser_no_videos">Keine MP4-Videos</string>
     <string name="step_source">1 · Quelldateien</string>
-    <string name="step_font">2 · OSD-Schrift</string>
-    <string name="step_export">3 · Export</string>
+    <string name="step_font">4 · OSD-Schrift</string>
+    <string name="step_export">2 · Export</string>
+    <string name="step_advanced">3 · Erweitert</string>
     <string name="menu_settings">Einstellungen</string>
     <string name="menu_language">Sprache</string>
     <string name="language_system">Systemsprache</string>
@@ -270,8 +271,6 @@
     <string name="export_resolution_original">Original</string>
     <string name="export_resolution_output">Ausgabe: %1$d×%2$d. Das Video wird zuerst skaliert, dann wird das OSD in dieser Größe gezeichnet und bleibt scharf.</string>
     <string name="export_resolution_hint">Original behält die Größe des Quellvideos. Andere Größen skalieren das Video und zeichnen das OSD in dieser Größe.</string>
-    <string name="export_show_advanced">Erweiterte Optionen anzeigen</string>
-    <string name="export_hide_advanced">Erweiterte Optionen ausblenden</string>
     <string name="export_simple_summary">%1$s · Encoder %2$s · %3$s</string>
     <string name="export_codec_hint">H.264 läuft überall. H.265 erzeugt kleinere Dateien bei gleicher Qualität, braucht aber einen neueren Player oder Editor.</string>
     <string name="export_bitrate_auto">Auto (wie die Quelle)</string>

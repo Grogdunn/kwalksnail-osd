@@ -238,8 +238,9 @@
     <string name="folder_chooser_videos">Vídeos MP4 aquí</string>
     <string name="folder_chooser_no_videos">Ningún vídeo MP4</string>
     <string name="step_source">1 · Archivos de origen</string>
-    <string name="step_font">2 · Fuente OSD</string>
-    <string name="step_export">3 · Exportar</string>
+    <string name="step_font">4 · Fuente OSD</string>
+    <string name="step_export">2 · Exportar</string>
+    <string name="step_advanced">3 · Avanzado</string>
     <string name="menu_settings">Ajustes</string>
     <string name="menu_language">Idioma</string>
     <string name="language_system">Idioma del sistema</string>
@@ -270,8 +271,6 @@
     <string name="export_resolution_original">Original</string>
     <string name="export_resolution_output">Salida: %1$d×%2$d. Primero se escala el vídeo y luego se dibuja el OSD a este tamaño, así queda nítido.</string>
     <string name="export_resolution_hint">Original mantiene el tamaño del vídeo de origen. Los demás escalan el vídeo y dibujan el OSD a ese tamaño.</string>
-    <string name="export_show_advanced">Mostrar opciones avanzadas</string>
-    <string name="export_hide_advanced">Ocultar opciones avanzadas</string>
     <string name="export_simple_summary">%1$s · codificador %2$s · %3$s</string>
     <string name="export_codec_hint">H.264 se reproduce en todas partes. H.265 genera archivos más pequeños con la misma calidad, pero necesita un reproductor o editor reciente.</string>
     <string name="export_bitrate_auto">Auto (igual que el origen)</string>

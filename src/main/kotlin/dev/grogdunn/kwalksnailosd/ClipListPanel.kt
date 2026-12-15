@@ -89,27 +89,6 @@ internal fun ClipListPanel(stateHolder: AppStateHolder) {
     val no = stringResource(Res.string.clips_no)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            ClipModeButton(
-                label = stringResource(Res.string.clips_mode_join),
-                selected = !state.batchMode,
-                enabled = editsEnabled,
-                onClick = { stateHolder.setBatchMode(false) },
-            )
-            ClipModeButton(
-                label = stringResource(Res.string.clips_mode_batch),
-                selected = state.batchMode,
-                enabled = editsEnabled,
-                onClick = { stateHolder.setBatchMode(true) },
-            )
-        }
-        if (state.batchMode) {
-            Text(
-                text = stringResource(Res.string.clips_batch_hint),
-                style = MaterialTheme.typography.caption,
-                color = Color.Gray,
-            )
-        }
         OutlinedButton(
             onClick = stateHolder::restoreClipOrder,
             enabled = editsEnabled,
@@ -173,10 +152,40 @@ internal fun ClipListPanel(stateHolder: AppStateHolder) {
 }
 
 @Composable
-private fun ClipModeButton(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+internal fun ClipModeSelector(stateHolder: AppStateHolder) {
+    val state = stateHolder.state
+    val editsEnabled = !state.isBurning
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        ClipModeButton(
+            label = stringResource(Res.string.clips_mode_join),
+            selected = !state.batchMode,
+            enabled = editsEnabled,
+            modifier = Modifier.weight(1f),
+            onClick = { stateHolder.setBatchMode(false) },
+        )
+        ClipModeButton(
+            label = stringResource(Res.string.clips_mode_batch),
+            selected = state.batchMode,
+            enabled = editsEnabled,
+            modifier = Modifier.weight(1f),
+            onClick = { stateHolder.setBatchMode(true) },
+        )
+    }
+    if (state.batchMode) {
+        Text(
+            text = stringResource(Res.string.clips_batch_hint),
+            style = MaterialTheme.typography.caption,
+            color = Color.Gray,
+        )
+    }
+}
+
+@Composable
+private fun ClipModeButton(label: String, selected: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
+        modifier = modifier,
         colors = ButtonDefaults.outlinedButtonColors(
             backgroundColor = if (selected) MaterialTheme.colors.primary.copy(alpha = 0.2f) else Color.Transparent,
         ),

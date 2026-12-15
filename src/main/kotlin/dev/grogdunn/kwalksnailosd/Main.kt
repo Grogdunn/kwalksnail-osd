@@ -1,6 +1,17 @@
 package dev.grogdunn.kwalksnailosd
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.TooltipArea
+import androidx.compose.foundation.VerticalScrollbar
+import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.Button
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.background
@@ -319,6 +330,9 @@ private fun pasteShortcut(event: KeyEvent, stateHolder: AppStateHolder): Boolean
     return true
 }
 
+private val INSPECTOR_WIDTH = 360.dp
+private val WIDE_LAYOUT_MIN = 1000.dp
+
 @Composable
 fun App(stateHolder: AppStateHolder = remember { AppStateHolder() }) {
     val state = stateHolder.state
@@ -341,38 +355,64 @@ fun App(stateHolder: AppStateHolder = remember { AppStateHolder() }) {
 
     MaterialTheme {
         FileDropArea(stateHolder) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // Area Principale (Sidebar + Preview e Slider)
-                Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    // Barra laterale per la gestione dei file e informazioni
-                    LeftSidebarPanel(
-                        stateHolder = stateHolder,
-                        modifier = Modifier.width(320.dp).fillMaxHeight()
-                    )
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val wide = maxWidth >= WIDE_LAYOUT_MIN
+                Column(modifier = Modifier.fillMaxSize()) {
+                    if (wide) {
+                        Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                SourceToolbar(stateHolder)
+                                Divider()
+                                VideoPreviewAndControls(stateHolder, Modifier.weight(1f).fillMaxWidth())
+                            }
+                            Divider(modifier = Modifier.fillMaxHeight().width(1.dp))
+                            Column(
+                                modifier = Modifier
+                                    .width(INSPECTOR_WIDTH)
+                                    .fillMaxHeight()
+                                    .background(MaterialTheme.colors.background)
+                            ) {
+                                ScrollingPane(Modifier.weight(1f).fillMaxWidth()) {
+                                    Inspector(stateHolder)
+                                }
+                                Divider()
+                                ActionBar(stateHolder)
+                            }
+                        }
+                    } else {
+                        SourceToolbar(stateHolder)
+                        Divider()
+                        ScrollingPane(Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colors.background)) {
+                            // The end padding keeps the scrollbar off the dark preview, where its thumb is invisible.
+                            VideoPreviewAndControls(stateHolder, Modifier.fillMaxWidth().padding(end = 12.dp).height(340.dp))
+                            Inspector(stateHolder)
+                        }
+                        Divider()
+                        ActionBar(stateHolder)
+                    }
 
-                    Divider(modifier = Modifier.fillMaxHeight().width(1.dp))
-
-                    // Area Preview Video con lo Slider posizionato sempre sotto
-                    VideoPreviewAndControls(
+                    Divider(modifier = Modifier.fillMaxWidth().height(1.dp))
+                    StatusBar(
                         stateHolder = stateHolder,
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                    )
-                    Divider(modifier = Modifier.fillMaxHeight().width(1.dp))
-                    RightSidebarPanel(
-                        stateHolder = stateHolder,
-                        modifier = Modifier.width(320.dp).fillMaxHeight()
+                        modifier = Modifier.fillMaxWidth().height(30.dp)
                     )
                 }
-
-                Divider(modifier = Modifier.fillMaxWidth().height(1.dp))
-
-                // Barra di stato in basso
-                StatusBar(
-                    stateHolder = stateHolder,
-                    modifier = Modifier.fillMaxWidth().height(30.dp)
-                )
             }
         }
+    }
+}
+
+@Composable
+private fun ScrollingPane(modifier: Modifier, content: @Composable () -> Unit) {
+    val scrollState = rememberScrollState()
+    Box(modifier = modifier) {
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(scrollState)) {
+            content()
+        }
+        VerticalScrollbar(
+            adapter = rememberScrollbarAdapter(scrollState),
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+        )
     }
 }
 
@@ -434,18 +474,13 @@ private fun FileDropArea(stateHolder: AppStateHolder, content: @Composable () ->
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LeftSidebarPanel(
-    stateHolder: AppStateHolder,
-    modifier: Modifier = Modifier
-) {
+private fun SourceToolbar(stateHolder: AppStateHolder) {
     val state = stateHolder.state
-    val scrollState = rememberScrollState()
     val openVideoTitle = stringResource(Res.string.dialog_open_video)
     val openFolderTitle = stringResource(Res.string.dialog_open_folder)
     val openVideosTitle = stringResource(Res.string.dialog_open_videos)
-    val openOsdTitle = stringResource(Res.string.dialog_open_osd)
-    val openSrtTitle = stringResource(Res.string.dialog_open_srt)
     val videoListing = FolderVideoListing(
         title = stringResource(Res.string.folder_chooser_videos),
         emptyLabel = stringResource(Res.string.folder_chooser_no_videos),
@@ -454,31 +489,43 @@ private fun LeftSidebarPanel(
     val sourcesEnabled = !state.isBurning && !state.isScanningClips
 
     Column(
-        modifier = modifier
-            .background(MaterialTheme.colors.background)
-            .padding(12.dp)
-            .verticalScroll(scrollState),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colors.surface)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
-            text = stringResource(Res.string.step_source),
-            style = MaterialTheme.typography.subtitle1,
-            fontWeight = FontWeight.Bold
-        )
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Button(
+                onClick = { openVideoDialog(openVideoTitle, stateHolder) },
+                enabled = !state.isBurning,
+            ) {
+                ToolbarLabel(stringResource(Res.string.menu_open_video))
+            }
             OutlinedButton(
                 onClick = { desktopFolderDialog(openFolderTitle, initialDirectory = state.lastFolder, videoListing = videoListing) { stateHolder.onFolderPicked(it) } },
                 enabled = sourcesEnabled,
-                modifier = Modifier.weight(1f)
             ) {
-                Text(stringResource(Res.string.clips_open_folder), fontSize = 12.sp)
+                ToolbarLabel(stringResource(Res.string.clips_open_folder))
+            }
+            OutlinedButton(
+                onClick = {
+                    desktopMultiFileDialog(title = openVideosTitle, allowedExtensions = listOf("mp4"), initialDirectory = state.lastFolder) {
+                        stateHolder.onFilesPicked(it)
+                    }
+                },
+                enabled = sourcesEnabled,
+            ) {
+                ToolbarLabel(stringResource(Res.string.clips_open_files))
             }
             OutlinedButton(
                 onClick = { pathEntryOpen = !pathEntryOpen },
                 enabled = sourcesEnabled,
             ) {
-                Text(stringResource(Res.string.clips_open_path), fontSize = 12.sp)
+                ToolbarLabel(stringResource(Res.string.clips_open_path))
             }
         }
 
@@ -493,63 +540,112 @@ private fun LeftSidebarPanel(
             )
         }
 
-        OutlinedButton(
-            onClick = {
-                desktopMultiFileDialog(title = openVideosTitle, allowedExtensions = listOf("mp4"), initialDirectory = state.lastFolder) {
-                    stateHolder.onFilesPicked(it)
-                }
-            },
-            enabled = sourcesEnabled,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(Res.string.clips_open_files), fontSize = 12.sp)
-        }
-
-        if (state.clipList == null) {
-            FileSelectorCard(
-                title = stringResource(Res.string.file_video_mp4),
-                fileName = state.selectedMp4?.fileName?.toString(),
-                errorMessage = state.videoError,
-                enabled = !state.isBurning,
-                onSelectClick = {
-                    desktopFileDialog(openVideoTitle, allowedExtensions = listOf("mp4"), initialDirectory = state.lastFolder, onCloseRequest = stateHolder::onFilePickerClosed)
-                }
-            )
-
-            FileSelectorCard(
-                title = stringResource(Res.string.file_osd_data),
-                fileName = state.selectedOsd?.fileName?.toString(),
-                isLoading = state.isParsingOsd,
-                errorMessage = state.osdError,
-                enabled = !state.isBurning,
-                onSelectClick = {
-                    desktopFileDialog(openOsdTitle, allowedExtensions = listOf("osd"), initialDirectory = state.lastFolder, onCloseRequest = stateHolder::onFilePickerClosed)
-                }
-            )
-
-            FileSelectorCard(
-                title = stringResource(Res.string.file_srt),
-                fileName = state.selectedSrt?.fileName?.toString(),
-                isLoading = state.isParsingSrt,
-                errorMessage = state.srtError,
-                enabled = !state.isBurning,
-                onSelectClick = {
-                    desktopFileDialog(openSrtTitle, allowedExtensions = listOf("srt"), initialDirectory = state.lastFolder, onCloseRequest = stateHolder::onFilePickerClosed)
-                }
-            )
-        } else {
-            ClipListPanel(stateHolder)
-        }
-
-        FontLibraryCard(stateHolder)
+        SourceChips(state)
     }
 }
 
+@Composable
+private fun ToolbarLabel(text: String) {
+    Text(text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+private fun openVideoDialog(title: String, stateHolder: AppStateHolder) {
+    desktopFileDialog(title, allowedExtensions = listOf("mp4"), initialDirectory = stateHolder.state.lastFolder, onCloseRequest = stateHolder::onFilePickerClosed)
+}
+
+private enum class ChipStatus { Missing, Loading, Ok, Error }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SourceChips(state: AppUiState) {
+    val list = state.clipList
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        when {
+            state.isScanningClips -> StatusChip(null, stringResource(Res.string.status_scanning_clips), ChipStatus.Loading)
+            list != null -> StatusChip(
+                label = null,
+                value = stringResource(Res.string.status_folder_loaded, list.folder.displayName(), list.included().size, list.entries.size),
+                status = if (state.clipFolderError != null) ChipStatus.Error else ChipStatus.Ok,
+                error = state.clipFolderError,
+            )
+            state.selectedMp4 != null || state.selectedOsd != null || state.selectedSrt != null -> {
+                FileChip(stringResource(Res.string.file_video_mp4), state.selectedMp4, state.selectedMp4 != null && state.videoInfo == null, state.videoError)
+                FileChip(stringResource(Res.string.file_osd_data), state.selectedOsd, state.isParsingOsd, state.osdError)
+                if (state.selectedSrt != null) {
+                    FileChip(stringResource(Res.string.file_srt), state.selectedSrt, state.isParsingSrt, state.srtError)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FileChip(label: String, path: java.nio.file.Path?, loading: Boolean, error: String?) {
+    StatusChip(
+        label = label,
+        value = path?.fileName?.toString() ?: stringResource(Res.string.file_none_selected),
+        status = when {
+            error != null -> ChipStatus.Error
+            path == null -> ChipStatus.Missing
+            loading -> ChipStatus.Loading
+            else -> ChipStatus.Ok
+        },
+        error = error,
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun StatusChip(label: String?, value: String, status: ChipStatus, error: String? = null) {
+    val dot = when (status) {
+        ChipStatus.Missing -> Color.Gray
+        ChipStatus.Loading, ChipStatus.Ok -> Color(0xFF2E7D32)
+        ChipStatus.Error -> MaterialTheme.colors.error
+    }
+    val tooltip = error?.let { stringResource(Res.string.file_error, it) } ?: value
+    TooltipArea(
+        tooltip = {
+            Surface(elevation = 4.dp, shape = RoundedCornerShape(4.dp)) {
+                Text(tooltip, modifier = Modifier.padding(8.dp).widthIn(max = 420.dp), style = MaterialTheme.typography.caption)
+            }
+        },
+    ) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(dot.copy(alpha = 0.10f))
+                .border(1.dp, dot.copy(alpha = 0.35f), RoundedCornerShape(50))
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (status == ChipStatus.Loading) {
+                CircularProgressIndicator(modifier = Modifier.size(10.dp), strokeWidth = 1.5.dp)
+            } else {
+                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(dot))
+            }
+            label?.let {
+                Text(it, style = MaterialTheme.typography.caption, fontWeight = FontWeight.SemiBold, color = Color.DarkGray, maxLines = 1)
+            }
+            Text(
+                value,
+                style = MaterialTheme.typography.caption,
+                color = if (status == ChipStatus.Missing) Color.Gray else MaterialTheme.colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 260.dp),
+            )
+        }
+    }
+}
 
 @Composable
 private fun PathEntry(enabled: Boolean, onOpen: (String) -> Unit, onCancel: () -> Unit) {
     var text by remember { mutableStateOf("") }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = text,
             onValueChange = { text = it },
@@ -558,101 +654,124 @@ private fun PathEntry(enabled: Boolean, onOpen: (String) -> Unit, onCancel: () -
             enabled = enabled,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { onOpen(text) }),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.weight(1f),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onOpen(text) }, enabled = enabled) {
-                Text(stringResource(Res.string.open_path_open), fontSize = 12.sp)
-            }
-            TextButton(onClick = onCancel) {
-                Text(stringResource(Res.string.open_path_cancel), fontSize = 12.sp)
-            }
+        OutlinedButton(onClick = { onOpen(text) }, enabled = enabled) {
+            ToolbarLabel(stringResource(Res.string.open_path_open))
+        }
+        TextButton(onClick = onCancel) {
+            ToolbarLabel(stringResource(Res.string.open_path_cancel))
         }
     }
 }
 
 @Composable
-private fun RightSidebarPanel(
-    stateHolder: AppStateHolder,
-    modifier: Modifier = Modifier
-) {
-    val state = stateHolder.state
-    val scrollState = rememberScrollState()
+private fun SectionTitle(text: String) {
+    Text(text = text, style = MaterialTheme.typography.subtitle1, fontWeight = FontWeight.Bold)
+}
 
+@Composable
+private fun Inspector(stateHolder: AppStateHolder) {
     Column(
-        modifier = modifier
-            .background(MaterialTheme.colors.background)
-            .padding(12.dp)
-            .fillMaxHeight(),
-        verticalArrangement = Arrangement.SpaceBetween
+        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 18.dp, top = 12.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(scrollState),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = stringResource(Res.string.details_title),
-                style = MaterialTheme.typography.subtitle1,
-                fontWeight = FontWeight.Bold
-            )
-
-            if (state.videoInfo != null) {
-                val codec = state.videoInfo.codec
-                val codecLabel = if (codec == "unknown") stringResource(Res.string.codec_unknown) else codec
-                Card(
-                    elevation = 0.dp,
-                    modifier = Modifier.fillMaxWidth(),
-                    backgroundColor = MaterialTheme.colors.surface
-                ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(Res.string.details_video), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.caption)
-                        Text(stringResource(Res.string.details_resolution, state.videoInfo.width, state.videoInfo.height), style = MaterialTheme.typography.body2)
-                        Text(stringResource(Res.string.details_frame_rate, "%.2f".format(state.videoInfo.frameRate)), style = MaterialTheme.typography.body2)
-                        Text(stringResource(Res.string.details_total_frames, state.videoInfo.frameNumber), style = MaterialTheme.typography.body2)
-                        Text(stringResource(Res.string.details_duration, formatDuration(state.videoInfo.duration)), style = MaterialTheme.typography.body2)
-                        Text(stringResource(Res.string.details_codec, codecLabel), style = MaterialTheme.typography.body2)
-                    }
-                }
-            }
-
-            if (state.osd != null) {
-                Card(
-                    elevation = 0.dp,
-                    modifier = Modifier.fillMaxWidth(),
-                    backgroundColor = MaterialTheme.colors.surface
-                ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(Res.string.details_osd), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.caption)
-                        Text(stringResource(Res.string.details_firmware, state.osd.fcFirmware), style = MaterialTheme.typography.body2)
-                        Text(stringResource(Res.string.details_recorded_frames, state.osd.frames.size), style = MaterialTheme.typography.body2)
-                        Text(stringResource(Res.string.details_osd_duration, formatDuration(state.osd.duration)), style = MaterialTheme.typography.body2)
-                    }
-                }
-            }
-
-            if (state.videoInfo == null && state.osd == null) {
-                Text(
-                    text = stringResource(Res.string.details_empty),
-                    style = MaterialTheme.typography.caption,
-                    color = Color.Gray
-                )
-            }
-
-            BurnOptions(stateHolder = stateHolder)
-            if (state.advancedMode || state.srt != null || state.selectedSrt != null) {
-                SrtOverlayOptions(stateHolder = stateHolder)
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        BurnStatusAndButton(stateHolder = stateHolder)
+        SourceSection(stateHolder)
+        Divider()
+        ExportSection(stateHolder)
+        Divider()
+        AdvancedSection(stateHolder)
+        Divider()
+        FontLibraryCard(stateHolder)
     }
 }
 
+@Composable
+private fun SourceSection(stateHolder: AppStateHolder) {
+    val state = stateHolder.state
+    val openVideoTitle = stringResource(Res.string.dialog_open_video)
+    val openOsdTitle = stringResource(Res.string.dialog_open_osd)
+    val openSrtTitle = stringResource(Res.string.dialog_open_srt)
+    SectionTitle(stringResource(Res.string.step_source))
+    if (state.clipList != null) {
+        ClipListPanel(stateHolder)
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        FileSelectorCard(
+            title = stringResource(Res.string.file_video_mp4),
+            fileName = state.selectedMp4?.fileName?.toString(),
+            errorMessage = state.videoError,
+            enabled = !state.isBurning,
+            onSelectClick = { openVideoDialog(openVideoTitle, stateHolder) }
+        )
+        FileSelectorCard(
+            title = stringResource(Res.string.file_osd_data),
+            fileName = state.selectedOsd?.fileName?.toString(),
+            isLoading = state.isParsingOsd,
+            errorMessage = state.osdError,
+            enabled = !state.isBurning,
+            onSelectClick = {
+                desktopFileDialog(openOsdTitle, allowedExtensions = listOf("osd"), initialDirectory = state.lastFolder, onCloseRequest = stateHolder::onFilePickerClosed)
+            }
+        )
+        FileSelectorCard(
+            title = stringResource(Res.string.file_srt),
+            fileName = state.selectedSrt?.fileName?.toString(),
+            isLoading = state.isParsingSrt,
+            errorMessage = state.srtError,
+            enabled = !state.isBurning,
+            onSelectClick = {
+                desktopFileDialog(openSrtTitle, allowedExtensions = listOf("srt"), initialDirectory = state.lastFolder, onCloseRequest = stateHolder::onFilePickerClosed)
+            }
+        )
+    }
+}
+
+@Composable
+private fun TechnicalDetails(state: AppUiState) {
+    Text(stringResource(Res.string.details_title), style = MaterialTheme.typography.subtitle2, fontWeight = FontWeight.Bold)
+    if (state.videoInfo != null) {
+        val codec = state.videoInfo.codec
+        val codecLabel = if (codec == "unknown") stringResource(Res.string.codec_unknown) else codec
+        DetailsCard(stringResource(Res.string.details_video)) {
+            Text(stringResource(Res.string.details_resolution, state.videoInfo.width, state.videoInfo.height), style = MaterialTheme.typography.body2)
+            Text(stringResource(Res.string.details_frame_rate, "%.2f".format(state.videoInfo.frameRate)), style = MaterialTheme.typography.body2)
+            Text(stringResource(Res.string.details_total_frames, state.videoInfo.frameNumber), style = MaterialTheme.typography.body2)
+            Text(stringResource(Res.string.details_duration, formatDuration(state.videoInfo.duration)), style = MaterialTheme.typography.body2)
+            Text(stringResource(Res.string.details_codec, codecLabel), style = MaterialTheme.typography.body2)
+        }
+    }
+    if (state.osd != null) {
+        DetailsCard(stringResource(Res.string.details_osd)) {
+            Text(stringResource(Res.string.details_firmware, state.osd.fcFirmware), style = MaterialTheme.typography.body2)
+            Text(stringResource(Res.string.details_recorded_frames, state.osd.frames.size), style = MaterialTheme.typography.body2)
+            Text(stringResource(Res.string.details_osd_duration, formatDuration(state.osd.duration)), style = MaterialTheme.typography.body2)
+        }
+    }
+    if (state.videoInfo == null && state.osd == null) {
+        Text(text = stringResource(Res.string.details_empty), style = MaterialTheme.typography.caption, color = Color.Gray)
+    }
+}
+
+@Composable
+private fun DetailsCard(title: String, content: @Composable () -> Unit) {
+    Card(elevation = 0.dp, modifier = Modifier.fillMaxWidth(), backgroundColor = MaterialTheme.colors.surface) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.caption)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ActionBar(stateHolder: AppStateHolder) {
+    Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colors.surface).padding(horizontal = 14.dp, vertical = 10.dp)) {
+        BurnStatusAndButton(stateHolder)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SrtOverlayOptions(stateHolder: AppStateHolder) {
     val state = stateHolder.state
@@ -697,67 +816,56 @@ private fun SrtOverlayOptions(stateHolder: AppStateHolder) {
     OutlinedButton(onClick = stateHolder::resetSrtPlacement, enabled = enabled) {
         Text(stringResource(Res.string.srt_reset_position), fontSize = 12.sp)
     }
-    SrtFieldCheckbox(stringResource(Res.string.srt_field_time), options.showTime, enabled) { stateHolder.setSrtOptions(options.copy(showTime = it)) }
-    SrtFieldCheckbox(stringResource(Res.string.srt_field_sky_battery), options.showSkyBattery, enabled) { stateHolder.setSrtOptions(options.copy(showSkyBattery = it)) }
-    SrtFieldCheckbox(stringResource(Res.string.srt_field_ground_battery), options.showGroundBattery, enabled) { stateHolder.setSrtOptions(options.copy(showGroundBattery = it)) }
-    SrtFieldCheckbox(stringResource(Res.string.srt_field_signal), options.showSignal, enabled) { stateHolder.setSrtOptions(options.copy(showSignal = it)) }
-    SrtFieldCheckbox(stringResource(Res.string.srt_field_latency), options.showLatency, enabled) { stateHolder.setSrtOptions(options.copy(showLatency = it)) }
-    SrtFieldCheckbox(stringResource(Res.string.srt_field_bitrate), options.showBitrate, enabled) { stateHolder.setSrtOptions(options.copy(showBitrate = it)) }
-    SrtFieldCheckbox(stringResource(Res.string.srt_field_distance), options.showDistance, distanceEnabled) {
-        stateHolder.setSrtOptions(options.copy(showDistance = it))
-    }
-    SrtFieldCheckbox(stringResource(Res.string.srt_field_mcs), options.showMcs, debugEnabled) {
-        stateHolder.setSrtOptions(options.copy(showMcs = it))
-    }
-    SrtFieldCheckbox(stringResource(Res.string.srt_field_snr), options.showSnr, debugEnabled) {
-        stateHolder.setSrtOptions(options.copy(showSnr = it))
-    }
-    SrtFieldCheckbox(stringResource(Res.string.srt_field_temp), options.showTemp, debugEnabled) {
-        stateHolder.setSrtOptions(options.copy(showTemp = it))
-    }
-}
-
-@Composable
-private fun SrtFieldCheckbox(label: String, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Checkbox(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
-        Text(label, style = MaterialTheme.typography.body2)
+    val half = Modifier.fillMaxWidth(0.5f)
+    FlowRow {
+        CheckboxRow(stringResource(Res.string.srt_field_time), options.showTime, enabled, half) { stateHolder.setSrtOptions(options.copy(showTime = it)) }
+        CheckboxRow(stringResource(Res.string.srt_field_sky_battery), options.showSkyBattery, enabled, half) { stateHolder.setSrtOptions(options.copy(showSkyBattery = it)) }
+        CheckboxRow(stringResource(Res.string.srt_field_ground_battery), options.showGroundBattery, enabled, half) { stateHolder.setSrtOptions(options.copy(showGroundBattery = it)) }
+        CheckboxRow(stringResource(Res.string.srt_field_signal), options.showSignal, enabled, half) { stateHolder.setSrtOptions(options.copy(showSignal = it)) }
+        CheckboxRow(stringResource(Res.string.srt_field_latency), options.showLatency, enabled, half) { stateHolder.setSrtOptions(options.copy(showLatency = it)) }
+        CheckboxRow(stringResource(Res.string.srt_field_bitrate), options.showBitrate, enabled, half) { stateHolder.setSrtOptions(options.copy(showBitrate = it)) }
+        CheckboxRow(stringResource(Res.string.srt_field_distance), options.showDistance, distanceEnabled, half) {
+            stateHolder.setSrtOptions(options.copy(showDistance = it))
+        }
+        CheckboxRow(stringResource(Res.string.srt_field_mcs), options.showMcs, debugEnabled, half) {
+            stateHolder.setSrtOptions(options.copy(showMcs = it))
+        }
+        CheckboxRow(stringResource(Res.string.srt_field_snr), options.showSnr, debugEnabled, half) {
+            stateHolder.setSrtOptions(options.copy(showSnr = it))
+        }
+        CheckboxRow(stringResource(Res.string.srt_field_temp), options.showTemp, debugEnabled, half) {
+            stateHolder.setSrtOptions(options.copy(showTemp = it))
+        }
     }
 }
 
+private val OSD_EXPORT_MODES = listOf(
+    null to Res.string.osd_export_mode_burn,
+    OsdExportMode.ChromaKey to Res.string.osd_export_mode_chroma,
+    OsdExportMode.ProRes4444 to Res.string.osd_export_mode_prores,
+    OsdExportMode.Vp9Alpha to Res.string.osd_export_mode_vp9,
+    OsdExportMode.PngSequence to Res.string.osd_export_mode_png,
+)
+
 @Composable
-private fun BurnOptions(stateHolder: AppStateHolder) {
+private fun ExportSection(stateHolder: AppStateHolder) {
     val state = stateHolder.state
     val controlsEnabled = stateHolder.canEditBurnOptions()
-    val preferencesEnabled = !state.isBurning
-    val speedFactor = if (state.videoInfo != null && state.osd != null) {
-        osdPlaybackSpeedFactor(state.videoInfo.duration, state.osd.duration, state.adjustOsdPlaybackSpeed)
-    } else {
-        1.0
-    }
     val probeEncoders = state.videoInfo != null || state.clipList != null
     LaunchedEffect(state.burnCodec, probeEncoders) {
         if (probeEncoders) stateHolder.refreshBurnEncoders()
     }
+    val batch = state.clipList != null && state.batchMode
 
-    Text(
-        text = stringResource(Res.string.step_export),
-        style = MaterialTheme.typography.subtitle1,
-        fontWeight = FontWeight.Bold
-    )
+    SectionTitle(stringResource(Res.string.step_export))
     if (!controlsEnabled && !state.isBurning) {
         Text(stringResource(Res.string.export_options_disabled_hint), style = MaterialTheme.typography.caption, color = Color.Gray)
     }
-    OutputResolutionPicker(stateHolder, preferencesEnabled)
-
-    TextButton(onClick = { stateHolder.setAdvancedMode(!state.advancedMode) }) {
-        Text(
-            (if (state.advancedMode) "▾ " else "▸ ") +
-                stringResource(if (state.advancedMode) Res.string.export_hide_advanced else Res.string.export_show_advanced),
-            fontSize = 12.sp,
-        )
+    if (state.clipList != null) {
+        ClipModeSelector(stateHolder)
     }
-    if (!state.advancedMode) {
+    OutputResolutionPicker(stateHolder, !state.isBurning)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             stringResource(
                 Res.string.export_simple_summary,
@@ -768,105 +876,152 @@ private fun BurnOptions(stateHolder: AppStateHolder) {
             style = MaterialTheme.typography.caption,
             color = Color.Gray,
         )
-        // The offset is saved across runs, so a leftover nudge must stay visible and undoable here.
-        if (state.osdOffsetX != 0 || state.osdOffsetY != 0) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(Res.string.export_simple_offset, state.osdOffsetX, state.osdOffsetY),
-                    style = MaterialTheme.typography.caption,
-                    color = Color.Gray,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = stateHolder::resetOsdOffset, enabled = controlsEnabled) {
-                    Text(stringResource(Res.string.export_reset), fontSize = 12.sp)
-                }
+        val osdMode = state.osdExportMode
+        if (osdMode != null && !batch) {
+            Text(
+                stringResource(OSD_EXPORT_MODES.first { it.first == osdMode }.second),
+                style = MaterialTheme.typography.caption,
+                color = MaterialTheme.colors.primary,
+            )
+        }
+    }
+    // The offset is saved across runs, so a leftover nudge must stay visible and undoable here.
+    if (!state.advancedMode && (state.osdOffsetX != 0 || state.osdOffsetY != 0)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(Res.string.export_simple_offset, state.osdOffsetX, state.osdOffsetY),
+                style = MaterialTheme.typography.caption,
+                color = Color.Gray,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = stateHolder::resetOsdOffset, enabled = controlsEnabled) {
+                Text(stringResource(Res.string.export_reset), fontSize = 12.sp)
             }
         }
-        return
+    }
+}
+
+@Composable
+private fun AdvancedSection(stateHolder: AppStateHolder) {
+    val state = stateHolder.state
+    val expanded = state.advancedMode
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(4.dp))
+            .toggleable(value = expanded, onValueChange = stateHolder::setAdvancedMode)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SectionTitle(stringResource(Res.string.step_advanced))
+        Spacer(Modifier.weight(1f))
+        Text(if (expanded) "▾" else "▸", style = MaterialTheme.typography.subtitle1, color = Color.Gray)
+    }
+    if (!expanded) return
+
+    val controlsEnabled = stateHolder.canEditBurnOptions()
+    val preferencesEnabled = !state.isBurning
+    val probeEncoders = state.videoInfo != null || state.clipList != null
+    val speedFactor = if (state.videoInfo != null && state.osd != null) {
+        osdPlaybackSpeedFactor(state.videoInfo.duration, state.osd.duration, state.adjustOsdPlaybackSpeed)
+    } else {
+        1.0
     }
 
     if (state.clipList == null || !state.batchMode) {
-        OsdExportModeRow(stateHolder)
+        AdvancedGroup { OsdExportModeRow(stateHolder) }
     }
 
-    Text(stringResource(Res.string.export_offset_x, state.osdOffsetX), style = MaterialTheme.typography.caption)
-    Slider(
-        value = state.osdOffsetX.toFloat(),
-        onValueChange = { stateHolder.setOsdOffset(it.roundToInt(), state.osdOffsetY) },
-        valueRange = OSD_OFFSET_MIN.toFloat()..OSD_OFFSET_MAX.toFloat(),
-        enabled = controlsEnabled,
-    )
-    Text(stringResource(Res.string.export_offset_y, state.osdOffsetY), style = MaterialTheme.typography.caption)
-    Slider(
-        value = state.osdOffsetY.toFloat(),
-        onValueChange = { stateHolder.setOsdOffset(state.osdOffsetX, it.roundToInt()) },
-        valueRange = OSD_OFFSET_MIN.toFloat()..OSD_OFFSET_MAX.toFloat(),
-        enabled = controlsEnabled,
-    )
-    if (state.clipList != null) {
-        Text(
-            text = stringResource(Res.string.offset_global_hint),
-            style = MaterialTheme.typography.caption,
-            color = Color.Gray,
+    AdvancedGroup {
+        Text(stringResource(Res.string.export_offset_x, state.osdOffsetX), style = MaterialTheme.typography.caption)
+        Slider(
+            value = state.osdOffsetX.toFloat(),
+            onValueChange = { stateHolder.setOsdOffset(it.roundToInt(), state.osdOffsetY) },
+            valueRange = OSD_OFFSET_MIN.toFloat()..OSD_OFFSET_MAX.toFloat(),
+            enabled = controlsEnabled,
         )
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = stateHolder::centerOsd, enabled = controlsEnabled) {
-            Text(stringResource(Res.string.export_center), fontSize = 12.sp)
-        }
-        OutlinedButton(onClick = stateHolder::resetOsdOffset, enabled = controlsEnabled) {
-            Text(stringResource(Res.string.export_reset), fontSize = 12.sp)
-        }
-    }
-
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(
-            checked = state.adjustOsdPlaybackSpeed,
-            onCheckedChange = stateHolder::setAdjustOsdPlaybackSpeed,
-            enabled = preferencesEnabled,
+        Text(stringResource(Res.string.export_offset_y, state.osdOffsetY), style = MaterialTheme.typography.caption)
+        Slider(
+            value = state.osdOffsetY.toFloat(),
+            onValueChange = { stateHolder.setOsdOffset(state.osdOffsetX, it.roundToInt()) },
+            valueRange = OSD_OFFSET_MIN.toFloat()..OSD_OFFSET_MAX.toFloat(),
+            enabled = controlsEnabled,
         )
-        Text(stringResource(Res.string.export_correct_speed), style = MaterialTheme.typography.body2)
-    }
-    Text(
-        text = stringResource(Res.string.export_speed_hint, "%.3f".format(speedFactor)),
-        style = MaterialTheme.typography.caption,
-        color = Color.Gray
-    )
-
-    Text(stringResource(Res.string.export_codec), style = MaterialTheme.typography.caption)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        VideoCodec.entries.forEach { codec ->
-            OutlinedButton(
-                onClick = { stateHolder.setBurnCodec(codec) },
-                enabled = preferencesEnabled,
-                colors = ButtonDefaults.outlinedButtonColors(
-                    backgroundColor = if (state.burnCodec == codec) MaterialTheme.colors.primary.copy(alpha = 0.2f) else Color.Transparent
-                )
-            ) {
-                Text(codec.label, fontSize = 12.sp)
+        if (state.clipList != null) {
+            Text(text = stringResource(Res.string.offset_global_hint), style = MaterialTheme.typography.caption, color = Color.Gray)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = stateHolder::centerOsd, enabled = controlsEnabled) {
+                Text(stringResource(Res.string.export_center), fontSize = 12.sp)
+            }
+            OutlinedButton(onClick = stateHolder::resetOsdOffset, enabled = controlsEnabled) {
+                Text(stringResource(Res.string.export_reset), fontSize = 12.sp)
             }
         }
     }
-    Text(stringResource(Res.string.export_codec_hint), style = MaterialTheme.typography.caption, color = Color.Gray)
 
-    Text(bitrateLabel(stateHolder), style = MaterialTheme.typography.caption)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(
-            checked = state.burnBitrateAuto,
-            onCheckedChange = stateHolder::setBurnBitrateAuto,
-            enabled = preferencesEnabled,
+    AdvancedGroup {
+        CheckboxRow(stringResource(Res.string.export_correct_speed), state.adjustOsdPlaybackSpeed, preferencesEnabled, onCheckedChange = stateHolder::setAdjustOsdPlaybackSpeed)
+        Text(
+            text = stringResource(Res.string.export_speed_hint, "%.3f".format(speedFactor)),
+            style = MaterialTheme.typography.caption,
+            color = Color.Gray
         )
-        Text(stringResource(Res.string.export_bitrate_auto), style = MaterialTheme.typography.body2)
     }
-    Slider(
-        value = state.burnBitrateMbps.toFloat(),
-        onValueChange = { stateHolder.setBurnBitrateMbps(it.roundToInt()) },
-        valueRange = 1f..80f,
-        enabled = preferencesEnabled && !state.burnBitrateAuto,
-    )
-    Text(stringResource(Res.string.export_bitrate_hint), style = MaterialTheme.typography.caption, color = Color.Gray)
 
-    EncoderPicker(stateHolder, preferencesEnabled && probeEncoders)
+    AdvancedGroup {
+        Text(stringResource(Res.string.export_codec), style = MaterialTheme.typography.caption)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            VideoCodec.entries.forEach { codec ->
+                EncoderChoiceButton(codec.label, state.burnCodec == codec, preferencesEnabled) { stateHolder.setBurnCodec(codec) }
+            }
+        }
+        Text(stringResource(Res.string.export_codec_hint), style = MaterialTheme.typography.caption, color = Color.Gray)
+    }
+
+    AdvancedGroup {
+        Text(bitrateLabel(stateHolder), style = MaterialTheme.typography.caption)
+        CheckboxRow(stringResource(Res.string.export_bitrate_auto), state.burnBitrateAuto, preferencesEnabled, onCheckedChange = stateHolder::setBurnBitrateAuto)
+        Slider(
+            value = state.burnBitrateMbps.toFloat(),
+            onValueChange = { stateHolder.setBurnBitrateMbps(it.roundToInt()) },
+            valueRange = 1f..80f,
+            enabled = preferencesEnabled && !state.burnBitrateAuto,
+        )
+        Text(stringResource(Res.string.export_bitrate_hint), style = MaterialTheme.typography.caption, color = Color.Gray)
+    }
+
+    AdvancedGroup { EncoderPicker(stateHolder, preferencesEnabled && probeEncoders) }
+    AdvancedGroup { SrtOverlayOptions(stateHolder) }
+    AdvancedGroup { TechnicalDetails(state) }
+}
+
+@Composable
+private fun AdvancedGroup(content: @Composable () -> Unit) {
+    Card(
+        elevation = 0.dp,
+        modifier = Modifier.fillMaxWidth(),
+        backgroundColor = Color(0xFFF7F7F9),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E2E6)),
+    ) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun CheckboxRow(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        Text(label, style = MaterialTheme.typography.body2)
+    }
 }
 
 @Composable
@@ -980,24 +1135,8 @@ private fun OsdExportModeRow(stateHolder: AppStateHolder) {
     val colorTitle = stringResource(Res.string.osd_export_choose_color_title)
     Text(stringResource(Res.string.osd_export_mode), style = MaterialTheme.typography.caption)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(
-            null to Res.string.osd_export_mode_burn,
-            OsdExportMode.ChromaKey to Res.string.osd_export_mode_chroma,
-            OsdExportMode.ProRes4444 to Res.string.osd_export_mode_prores,
-            OsdExportMode.Vp9Alpha to Res.string.osd_export_mode_vp9,
-            OsdExportMode.PngSequence to Res.string.osd_export_mode_png,
-        ).forEach { (mode, label) ->
-            OutlinedButton(
-                onClick = { stateHolder.setOsdExportMode(mode) },
-                enabled = enabled,
-                colors = if (state.osdExportMode == mode) {
-                    ButtonDefaults.outlinedButtonColors(backgroundColor = MaterialTheme.colors.primary.copy(alpha = 0.18f))
-                } else {
-                    ButtonDefaults.outlinedButtonColors()
-                },
-            ) {
-                Text(stringResource(label), fontSize = 12.sp)
-            }
+        OSD_EXPORT_MODES.forEach { (mode, label) ->
+            EncoderChoiceButton(stringResource(label), state.osdExportMode == mode, enabled) { stateHolder.setOsdExportMode(mode) }
         }
     }
     if (state.osdExportMode == OsdExportMode.ChromaKey) {
@@ -1066,22 +1205,24 @@ private fun BurnStatusAndButton(stateHolder: AppStateHolder) {
             Text(text = message, style = MaterialTheme.typography.caption, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         if (!state.isBurning) state.lastOutput?.let { out ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 // A PNG export writes a folder: "open" shows it, "show in folder" shows its parent.
-                TextButton(onClick = { openWithSystem(out, stateHolder) }) {
-                    Text(stringResource(Res.string.open_output), fontSize = 12.sp)
+                OutlinedButton(onClick = { openWithSystem(out, stateHolder) }, modifier = Modifier.weight(1f)) {
+                    ToolbarLabel(stringResource(Res.string.open_output))
                 }
                 out.parent?.let { folder ->
-                    TextButton(onClick = { openWithSystem(folder, stateHolder) }) {
-                        Text(stringResource(Res.string.burn_open_folder), fontSize = 12.sp)
+                    OutlinedButton(onClick = { openWithSystem(folder, stateHolder) }, modifier = Modifier.weight(1f)) {
+                        ToolbarLabel(stringResource(Res.string.burn_open_folder))
                     }
                 }
             }
         }
         state.burnError?.let { error ->
             // Selectable so the ffmpeg tail can be pasted into a bug report.
-            SelectionContainer {
-                Text(text = error, style = MaterialTheme.typography.caption, color = MaterialTheme.colors.error, maxLines = 12, overflow = TextOverflow.Ellipsis)
+            Box(modifier = Modifier.fillMaxWidth().heightIn(max = 96.dp).verticalScroll(rememberScrollState())) {
+                SelectionContainer {
+                    Text(text = error, style = MaterialTheme.typography.caption, color = MaterialTheme.colors.error)
+                }
             }
         }
         val enabled = if (exportingOsd) stateHolder.canStartOsdExport() else canBurn
@@ -1101,13 +1242,13 @@ private fun BurnStatusAndButton(stateHolder: AppStateHolder) {
             }
             blocker?.let { Text(stringResource(it), style = MaterialTheme.typography.caption, color = Color.Gray) }
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Row(modifier = Modifier.fillMaxWidth()) {
             if (state.isBurning) {
-                OutlinedButton(onClick = stateHolder::cancelBurn) {
-                    Text(stringResource(Res.string.export_cancel), fontSize = 12.sp)
+                OutlinedButton(onClick = stateHolder::cancelBurn, modifier = Modifier.fillMaxWidth().height(44.dp)) {
+                    Text(stringResource(Res.string.export_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             } else {
-                OutlinedButton(
+                Button(
                     onClick = {
                         if (batch) {
                             desktopFolderDialog(
@@ -1163,12 +1304,8 @@ private fun BurnStatusAndButton(stateHolder: AppStateHolder) {
                             }
                         }
                     },
-                    // Red only when it can be pressed, so a disabled Burn looks like the other disabled buttons.
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        backgroundColor = if (enabled) Color.Red else Color.Transparent,
-                        contentColor = Color.Black
-                    ),
-                    enabled = enabled
+                    enabled = enabled,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
                 ) {
                     Text(
                         stringResource(
@@ -1178,7 +1315,9 @@ private fun BurnStatusAndButton(stateHolder: AppStateHolder) {
                                 else -> Res.string.export_burn
                             },
                         ),
-                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -1201,47 +1340,42 @@ private fun FileSelectorCard(
         backgroundColor = MaterialTheme.colors.surface
     ) {
         Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.padding(vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.subtitle2,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = title, style = MaterialTheme.typography.caption, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        text = fileName ?: stringResource(Res.string.file_none_selected),
+                        style = MaterialTheme.typography.body2,
+                        color = if (fileName != null) MaterialTheme.colors.onSurface else Color.Gray,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 if (isLoading) {
-                    CircularProgressIndicator(modifier = Modifier.height(14.dp).width(14.dp), strokeWidth = 2.dp)
+                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                }
+                OutlinedButton(
+                    onClick = onSelectClick,
+                    enabled = enabled,
+                    modifier = Modifier.height(32.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                ) {
+                    ToolbarLabel(stringResource(Res.string.file_select))
                 }
             }
-
-            Text(
-                text = fileName ?: stringResource(Res.string.file_none_selected),
-                style = MaterialTheme.typography.body2,
-                color = if (fileName != null) MaterialTheme.colors.onSurface else Color.Gray,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
             if (errorMessage != null) {
                 Text(
                     text = stringResource(Res.string.file_error, errorMessage),
                     style = MaterialTheme.typography.caption,
                     color = MaterialTheme.colors.error
                 )
-            }
-
-            OutlinedButton(
-                onClick = onSelectClick,
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = ButtonDefaults.ContentPadding
-            ) {
-                Text(stringResource(Res.string.file_select), fontSize = 12.sp)
             }
         }
     }
@@ -1257,13 +1391,14 @@ private fun VideoPreviewAndControls(
     val isControlsEnabled = state.videoInfo != null && state.osd != null && state.font != null
     // While burning the slider follows the burn and cannot be dragged.
     val canSeek = isControlsEnabled && !state.isBurning
+    val openVideoTitle = stringResource(Res.string.dialog_open_video)
+    val nothingLoaded = state.selectedMp4 == null && state.clipList == null && !state.isScanningClips
 
     Column(
         modifier = modifier
             .background(Color(0xFF141414))
             .padding(12.dp)
     ) {
-        // Area di visualizzazione della preview del video (espandibile)
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -1280,6 +1415,22 @@ private fun VideoPreviewAndControls(
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit
                 )
+            } else if (nothingLoaded) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(24.dp).widthIn(max = 520.dp)
+                ) {
+                    Button(onClick = { openVideoDialog(openVideoTitle, stateHolder) }, enabled = !state.isBurning) {
+                        Text(stringResource(Res.string.menu_open_video), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(
+                        text = stringResource(Res.string.drop_overlay),
+                        style = MaterialTheme.typography.body2,
+                        color = Color.Gray,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
             } else {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -1289,7 +1440,8 @@ private fun VideoPreviewAndControls(
                     Text(
                         text = stringResource(Res.string.preview_no_frame),
                         style = MaterialTheme.typography.h6,
-                        color = Color.LightGray
+                        color = Color.LightGray,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
@@ -1306,105 +1458,53 @@ private fun VideoPreviewAndControls(
             }
         }
 
-        if (state.clipList != null && state.previewClipId == null) return@Column
+        if (nothingLoaded || (state.clipList != null && state.previewClipId == null)) return@Column
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
-        // Zona controlli: Slider sempre posizionato sotto la preview
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            elevation = 3.dp,
             shape = RoundedCornerShape(8.dp),
             color = MaterialTheme.colors.surface
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-            ) {
-                // Info riga frame e tempo
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                val currentFrameInt = state.selectedFrame.roundToInt()
+                val totalFrames = state.videoInfo?.frameNumber ?: 0
+                val fps = state.videoInfo?.frameRate ?: 30.0
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val currentFrameInt = state.selectedFrame.roundToInt()
-                    val totalFrames = state.videoInfo?.frameNumber ?: 0
-                    val fps = state.videoInfo?.frameRate ?: 30.0
-                    val currentSeconds = currentFrameInt / fps
-
                     Text(
                         text = stringResource(Res.string.preview_frame, currentFrameInt, totalFrames),
-                        style = MaterialTheme.typography.subtitle2,
+                        style = MaterialTheme.typography.caption,
                         fontWeight = FontWeight.Bold
                     )
-
                     Text(
-                        text = stringResource(Res.string.preview_time, formatTimestamp(currentSeconds)),
-                        style = MaterialTheme.typography.body2,
+                        text = stringResource(Res.string.preview_time, formatTimestamp(currentFrameInt / fps)),
+                        style = MaterialTheme.typography.caption,
                         fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colors.onSurface
                     )
                 }
-
-                // Slider navigazione video
-                Slider(
-                    value = state.selectedFrame.coerceIn(0f, maxFrames),
-                    onValueChange = { stateHolder.onFrameSelected(it) },
-                    valueRange = 0.0f..maxFrames,
-                    enabled = canSeek,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // Pulsanti per regolazione fine del frame
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    OutlinedButton(
-                        onClick = {
-                            val next = (state.selectedFrame - 10f).coerceAtLeast(0f)
-                            stateHolder.onFrameSelected(next)
-                        },
-                        enabled = canSeek && state.selectedFrame > 0,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    ) {
-                        Text("-10", fontSize = 11.sp)
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            val next = (state.selectedFrame - 1f).coerceAtLeast(0f)
-                            stateHolder.onFrameSelected(next)
-                        },
-                        enabled = canSeek && state.selectedFrame > 0,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    ) {
-                        Text("-1", fontSize = 11.sp)
-                    }
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    OutlinedButton(
-                        onClick = {
-                            val next = (state.selectedFrame + 1f).coerceAtMost(maxFrames)
-                            stateHolder.onFrameSelected(next)
-                        },
-                        enabled = canSeek && state.selectedFrame < maxFrames,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    ) {
-                        Text("+1", fontSize = 11.sp)
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            val next = (state.selectedFrame + 10f).coerceAtMost(maxFrames)
-                            stateHolder.onFrameSelected(next)
-                        },
-                        enabled = canSeek && state.selectedFrame < maxFrames,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    ) {
-                        Text("+10", fontSize = 11.sp)
-                    }
+                    val canBack = canSeek && state.selectedFrame > 0
+                    val canForward = canSeek && state.selectedFrame < maxFrames
+                    FrameStepButton("-10", canBack) { stateHolder.onFrameSelected((state.selectedFrame - 10f).coerceAtLeast(0f)) }
+                    FrameStepButton("-1", canBack) { stateHolder.onFrameSelected((state.selectedFrame - 1f).coerceAtLeast(0f)) }
+                    Slider(
+                        value = state.selectedFrame.coerceIn(0f, maxFrames),
+                        onValueChange = { stateHolder.onFrameSelected(it) },
+                        valueRange = 0.0f..maxFrames,
+                        enabled = canSeek,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FrameStepButton("+1", canForward) { stateHolder.onFrameSelected((state.selectedFrame + 1f).coerceAtMost(maxFrames)) }
+                    FrameStepButton("+10", canForward) { stateHolder.onFrameSelected((state.selectedFrame + 10f).coerceAtMost(maxFrames)) }
                 }
             }
         }
@@ -1429,6 +1529,18 @@ private fun StatusCaption(
         softWrap = false,
         overflow = overflow,
     )
+}
+
+@Composable
+private fun FrameStepButton(label: String, enabled: Boolean, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.width(48.dp).height(32.dp),
+        contentPadding = PaddingValues(0.dp),
+    ) {
+        Text(label, fontSize = 11.sp)
+    }
 }
 
 @Composable
