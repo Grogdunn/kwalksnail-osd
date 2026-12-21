@@ -283,6 +283,143 @@ class BurnEncoderTest {
     }
 
     @Test
+    fun av1MapsHardwareEncodersAndSkipsVideoToolbox() {
+        assertEquals("av1_nvenc", HardwareKind.Nvenc.ffmpegName(VideoCodec.AV1))
+        assertEquals("av1_vaapi", HardwareKind.Vaapi.ffmpegName(VideoCodec.AV1))
+        assertEquals("av1_qsv", HardwareKind.Qsv.ffmpegName(VideoCodec.AV1))
+        assertEquals("av1_amf", HardwareKind.Amf.ffmpegName(VideoCodec.AV1))
+        assertNull(HardwareKind.VideoToolbox.ffmpegName(VideoCodec.AV1))
+        assertEquals("h264_videotoolbox", HardwareKind.VideoToolbox.ffmpegName(VideoCodec.H264))
+        assertEquals("hevc_videotoolbox", HardwareKind.VideoToolbox.ffmpegName(VideoCodec.H265))
+
+        val videotoolbox = hardwareCandidates(
+            HardwareKind.VideoToolbox,
+            VideoCodec.AV1,
+            compiled = setOf("av1_videotoolbox", "h264_videotoolbox", "hevc_videotoolbox"),
+            renderNodes = emptyList(),
+        )
+        assertTrue(videotoolbox.isEmpty())
+    }
+
+    @Test
+    fun av1NvencKeepsNv12VbrAndOmitsH264HevcFileFlags() {
+        val recipe = hardwareCandidates(
+            HardwareKind.Nvenc,
+            VideoCodec.AV1,
+            compiled = setOf("av1_nvenc"),
+            renderNodes = emptyList(),
+        ).single()
+        val probe = probeCommand(Path.of("ffmpeg"), recipe).joinToString(" ")
+        val fileArgs = encoderOutputArgs(recipe, bitrateMbps = 20, includeFileArgs = true).joinToString(" ")
+
+        assertEquals("av1_nvenc", recipe.name)
+        assertEquals("nv12", recipe.pixelFormat)
+        assertTrue(probe.contains("-pix_fmt nv12"))
+        assertTrue(probe.contains("-rc vbr -b:v 1M -maxrate 1M -bufsize 2M -preset p4 -tune hq"))
+        assertFalse(fileArgs.contains("-profile:v"))
+        assertFalse(fileArgs.contains("hvc1"))
+        assertFalse(fileArgs.contains("-tag:v"))
+        assertTrue(fileArgs.contains("-c:v av1_nvenc"))
+    }
+
+    @Test
+    fun av1VaapiQsvAndAmfReuseTheHardwareRateControls() {
+        val vaapi = hardwareCandidates(
+            HardwareKind.Vaapi,
+            VideoCodec.AV1,
+            compiled = setOf("av1_vaapi"),
+            renderNodes = listOf("/dev/dri/renderD128"),
+        ).single()
+        val qsv = hardwareCandidates(
+            HardwareKind.Qsv,
+            VideoCodec.AV1,
+            compiled = setOf("av1_qsv"),
+            renderNodes = emptyList(),
+        ).single()
+        val amf = hardwareCandidates(
+            HardwareKind.Amf,
+            VideoCodec.AV1,
+            compiled = setOf("av1_amf"),
+            renderNodes = emptyList(),
+        ).single()
+
+        assertEquals("av1_vaapi", vaapi.name)
+        assertEquals("format=nv12,hwupload=extra_hw_frames=64", vaapi.videoFilter)
+        assertNull(vaapi.pixelFormat)
+        assertFalse(encoderOutputArgs(vaapi, 8, includeFileArgs = true).contains("-profile:v"))
+        assertEquals("av1_qsv", qsv.name)
+        assertEquals("nv12", qsv.pixelFormat)
+        assertEquals("av1_amf", amf.name)
+        assertEquals("nv12", amf.pixelFormat)
+        assertTrue(rateArguments(RateControl.AmfPeak, 8).contains("vbr_peak"))
+    }
+
+    @Test
+    fun av1SoftwarePrefersSvtThenAomAndKeepsBitratePresets() {
+        assertEquals(listOf("libsvtav1", "libaom-av1"), softwareEncoderNames(VideoCodec.AV1))
+        val svt = encoderOutputArgs(softwareRecipe("libsvtav1"), bitrateMbps = 8, includeFileArgs = true)
+        val aom = encoderOutputArgs(softwareRecipe("libaom-av1"), bitrateMbps = 8, includeFileArgs = true)
+        assertEquals(
+            listOf("-c:v", "libsvtav1", "-pix_fmt", "yuv420p", "-b:v", "8M", "-preset", "8"),
+            svt,
+        )
+        assertEquals(
+            listOf("-c:v", "libaom-av1", "-pix_fmt", "yuv420p", "-b:v", "8M", "-cpu-used", "6", "-row-mt", "1"),
+            aom,
+        )
+        assertFalse(svt.contains("-profile:v"))
+        assertFalse(aom.contains("hvc1"))
+    }
+
+    @Test
+    fun av1AutoFallsBackToSoftwareWhenNvencProbeFails() {
+        val catalog = catalog(
+            path = "ffmpeg-av1-nvenc-fail",
+            compiled = setOf("av1_nvenc", "libsvtav1"),
+            probe = { false },
+            software = "libsvtav1",
+        )
+
+        val selection = catalog.resolve(VideoCodec.AV1, BurnEncoderPreference.Auto)
+
+        assertEquals("libsvtav1", selection.chosen.name)
+        assertFalse(selection.chosen.hardware)
+        assertEquals(uiText(Res.string.export_encoder_none), selection.fallbackNote)
+    }
+
+    @Test
+    fun av1HardwareNvencIsUsedWhenTheProbeSucceeds() {
+        val catalog = catalog(
+            path = "ffmpeg-av1-nvenc-ok",
+            compiled = setOf("av1_nvenc", "libaom-av1"),
+            probe = { it.name == "av1_nvenc" },
+            software = "libaom-av1",
+        )
+
+        val selection = catalog.resolve(VideoCodec.AV1, BurnEncoderPreference.Hardware(HardwareKind.Nvenc))
+
+        assertEquals("av1_nvenc", selection.chosen.name)
+        assertEquals("libaom-av1", selection.softwareFallback?.name)
+        assertNull(selection.fallbackNote)
+    }
+
+    @Test
+    fun av1VideoToolboxPreferenceFallsBackToSoftware() {
+        val catalog = catalog(
+            path = "ffmpeg-av1-vt",
+            compiled = setOf("av1_videotoolbox", "libsvtav1"),
+            probe = { true },
+            software = "libsvtav1",
+        )
+
+        val selection = catalog.resolve(VideoCodec.AV1, BurnEncoderPreference.Hardware(HardwareKind.VideoToolbox))
+
+        assertEquals("libsvtav1", selection.chosen.name)
+        assertTrue(selection.fallbackNote.orEmpty().contains("Apple VideoToolbox"))
+        assertTrue(catalog.working(VideoCodec.AV1).isEmpty())
+    }
+
+    @Test
     fun linuxPrefersNvencThenVaapiThenQsv() {
         assertEquals(
             listOf(HardwareKind.Nvenc, HardwareKind.Vaapi, HardwareKind.Qsv, HardwareKind.Amf, HardwareKind.VideoToolbox),

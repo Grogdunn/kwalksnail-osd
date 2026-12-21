@@ -167,6 +167,31 @@ class OverlayBurnTest {
             assertTrue(cuda.contains("-tag:v"), name)
             assertFalse(cuda.contains("0:a:0"), name)
         }
+        val av1Nvenc = hardwareCandidates(
+            HardwareKind.Nvenc,
+            VideoCodec.AV1,
+            compiled = setOf("av1_nvenc"),
+            renderNodes = emptyList(),
+        ).single()
+        assertEquals(
+            OverlayDevice.Cuda,
+            selectOverlayDevice(av1Nvenc, setOf("overlay_cuda", "hwupload_cuda", "scale_cuda")).first,
+        )
+        val av1Cuda = overlayCommand(
+            ffmpeg, Path.of("in.mp4"), Path.of("osd.ffconcat"), Path.of("graph.txt"), Path.of("out.mp4"),
+            info, av1Nvenc,
+            frameCount = 10, device = OverlayDevice.Cuda, scale = false, copyAudio = false, bitrateMbps = 8,
+        )
+        val av1CudaText = av1Cuda.joinToString(" ")
+        assertTrue(av1Cuda.contains("-hwaccel"), av1CudaText)
+        assertTrue(av1Cuda.contains("av1_nvenc"), av1CudaText)
+        assertFalse(av1Cuda.contains("-pix_fmt"), av1CudaText)
+        assertFalse(av1Cuda.contains("-vf"), av1CudaText)
+        assertFalse(av1Cuda.contains("-profile:v"), av1CudaText)
+        assertFalse(av1Cuda.contains("hvc1"), av1CudaText)
+        assertFalse(av1Cuda.contains("-tag:v"), av1CudaText)
+        assertTrue(av1Cuda.contains("-preset"), av1CudaText)
+        assertTrue(av1Cuda.contains("p4"), av1CudaText)
         val cudaGraph = overlayFilterGraph(OverlayDevice.Cuda, 60.0, 1920, 1080, scale = false, afterOverlay = null)
         assertTrue(cudaGraph.contains("hwupload_cuda"), cudaGraph)
         assertTrue(cudaGraph.contains("overlay_cuda"), cudaGraph)

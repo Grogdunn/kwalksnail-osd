@@ -1,6 +1,7 @@
 package dev.grogdunn.kwalksnailosd.video
 
 import dev.grogdunn.kwalksnailosd.generated.resources.Res
+import dev.grogdunn.kwalksnailosd.generated.resources.ffmpeg_no_av1
 import dev.grogdunn.kwalksnailosd.generated.resources.ffmpeg_no_h264
 import dev.grogdunn.kwalksnailosd.generated.resources.ffmpeg_no_h265
 import dev.grogdunn.kwalksnailosd.generated.resources.ffmpeg_not_found
@@ -18,6 +19,7 @@ import kotlin.io.path.isExecutable
  * La build JavaCV è LGPL: ha `libopenh264` e non ha `libx264` né `libx265`.
  * Se un binario più avanti nel percorso ha `libx264` o `libx265`, viene preferito
  * perché è l'encoder del tool originale. Altrimenti H.264 usa `libopenh264`.
+ * AV1 preferisce `libsvtav1`, poi `libaom-av1`. Il binario JavaCV Linux 8.1.2 elenca entrambi.
  */
 class FfmpegLocator(
     private val bundled: () -> Path? = { loadBundledOrNull() },
@@ -162,6 +164,7 @@ object FfmpegEncoders {
     fun softwareNames(codec: VideoCodec): List<String> = when (codec) {
         VideoCodec.H264 -> listOf("libx264", "libopenh264")
         VideoCodec.H265 -> listOf("libx265")
+        VideoCodec.AV1 -> listOf("libsvtav1", "libaom-av1")
     }
 
     fun firstSoftware(ffmpeg: Path, codec: VideoCodec): String? =
@@ -187,7 +190,9 @@ object FfmpegEncoders {
                     if (!finished || process.exitValue() != 0) {
                         "exit=${if (finished) process.exitValue() else "timeout"} ${text.take(800)}"
                     } else {
-                        text.lineSequence().filter { line -> line.contains("264") || line.contains("265") }.take(6)
+                        text.lineSequence().filter { line ->
+                            line.contains("264") || line.contains("265") || line.contains("av1") || line.contains("svt")
+                        }.take(6)
                             .joinToString(" | ")
                             .ifBlank { "encoder $encoder missing" }
                     },
@@ -220,6 +225,7 @@ fun softwareEncoderNames(codec: VideoCodec): List<String> = FfmpegEncoders.softw
 fun noSoftwareEncoderMessage(codec: VideoCodec): String = when (codec) {
     VideoCodec.H264 -> uiText(Res.string.ffmpeg_no_h264)
     VideoCodec.H265 -> uiText(Res.string.ffmpeg_no_h265)
+    VideoCodec.AV1 -> uiText(Res.string.ffmpeg_no_av1)
 }
 
 class FfmpegNotFoundException(message: String) : RuntimeException(message)

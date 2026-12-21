@@ -6,6 +6,7 @@ import kotlin.io.path.nameWithoutExtension
 enum class VideoCodec(val label: String) {
     H264("H.264"),
     H265("H.265"),
+    AV1("AV1"),
 }
 
 data class OsdOffset(val x: Int, val y: Int)

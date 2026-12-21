@@ -155,7 +155,7 @@
     <string name="burn_ffmpeg_short_frame">ffmpeg ha chiuso il video a %1$d byte di un frame da %2$d.</string>
     <string name="burn_same_file">Il file di destinazione è lo stesso del video di origine.</string>
     <string name="burn_bad_resolution">Risoluzione video non valida.</string>
-    <string name="burn_odd_resolution">La risoluzione %1$dx%2$d non è pari. H.264 e H.265 in yuv420p richiedono larghezza e altezza pari.</string>
+    <string name="burn_odd_resolution">La risoluzione %1$dx%2$d non è pari. H.264, H.265 e AV1 in yuv420p richiedono larghezza e altezza pari.</string>
     <string name="burn_bad_frame_rate">Il frame rate del video non è valido.</string>
     <string name="burn_bad_bitrate">Il bitrate deve essere positivo.</string>
     <string name="burn_encoder_stopped">ffmpeg ha interrotto l'encoder %1$s. %2$s</string>
@@ -197,6 +197,7 @@
     <string name="ffmpeg_not_found_with_detail">ffmpeg non è disponibile. L'export cerca prima il binario incluso nelle librerie native JavaCV (lo stesso dei pacchetti dell'app) e poi il comando ffmpeg nel PATH. Installa ffmpeg, oppure avvia l'app dal pacchetto che include quelle librerie. Dettaglio: %1$s</string>
     <string name="ffmpeg_no_h264">Nessun encoder H.264 software. L'ffmpeg delle librerie JavaCV include libopenh264; in alternativa serve un ffmpeg con libx264 nel PATH.</string>
     <string name="ffmpeg_no_h265">Nessun encoder H.265 software. L'ffmpeg delle librerie JavaCV, quello dei pacchetti, non include libx265 (è una build LGPL e per H.264 usa libopenh264). Installa ffmpeg con libx265, oppure esporta in H.264.</string>
+    <string name="ffmpeg_no_av1">Nessun encoder AV1 software. Installa un ffmpeg con libsvtav1 o libaom-av1, oppure esporta in H.264.</string>
     <string name="osd_export_missing_encoder">ffmpeg non ha l'encoder %1$s. L'esportazione solo OSD ne ha bisogno per questa modalità.</string>
     <string name="osd_export_png_no_space">Spazio su disco insufficiente per la sequenza PNG: servono %1$s, disponibili %2$s.</string>
     <string name="osd_export_progress">Esportazione OSD frame %1$d / %2$d · %3$s</string>
@@ -271,7 +272,7 @@
     <string name="export_show_advanced">Mostra opzioni avanzate</string>
     <string name="export_hide_advanced">Nascondi opzioni avanzate</string>
     <string name="export_simple_summary">%1$s · encoder %2$s · %3$s</string>
-    <string name="export_codec_hint">H.264 si riproduce ovunque. H.265 crea file più piccoli a pari qualità ma richiede player o editor recenti.</string>
+    <string name="export_codec_hint">H.264 si riproduce ovunque. H.265 e AV1 creano file più piccoli a pari qualità ma richiedono player o editor recenti.</string>
     <string name="export_bitrate_auto">Auto (come il sorgente)</string>
     <string name="export_bitrate_auto_value">Bitrate: auto, %1$d Mbps</string>
     <string name="export_bitrate_auto_pending">Bitrate: auto (letto dal video sorgente)</string>

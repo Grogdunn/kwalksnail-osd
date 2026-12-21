@@ -198,9 +198,24 @@ class MultiClipBurner(
     }
 
     private fun concatVideos(videos: List<Path>, codec: VideoCodec, joined: Path, isCancelled: () -> Boolean) {
+        when (codec) {
+            VideoCodec.H264, VideoCodec.H265 -> concatAnnexB(videos, codec, joined, isCancelled)
+            // MPEG-TS on many ffmpeg builds stores AV1 as a private data stream, so the
+            // H.264/H.265 annex-B path cannot read the joined file back. Matroska keeps AV1.
+            VideoCodec.AV1 -> concatAv1(videos, joined, isCancelled)
+        }
+    }
+
+    private fun concatAnnexB(
+        videos: List<Path>,
+        codec: VideoCodec,
+        joined: Path,
+        isCancelled: () -> Boolean,
+    ) {
         val bsf = when (codec) {
             VideoCodec.H264 -> "h264_mp4toannexb"
             VideoCodec.H265 -> "hevc_mp4toannexb"
+            VideoCodec.AV1 -> error("AV1 is joined through Matroska")
         }
         val streams = videos.mapIndexed { index, video ->
             val transport = video.resolveSibling("clip-$index.ts")
@@ -226,6 +241,51 @@ class MultiClipBurner(
             )
             transport
         }
+        concatCopy(streams, joined, isCancelled)
+    }
+
+    private fun concatAv1(videos: List<Path>, joined: Path, isCancelled: () -> Boolean) {
+        val streams = videos.mapIndexed { index, video ->
+            val matroska = video.resolveSibling("clip-$index.mkv")
+            runFfmpeg(
+                listOf(
+                    ffmpeg.toString(),
+                    "-y",
+                    "-nostdin",
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-i",
+                    video.toString(),
+                    "-c",
+                    "copy",
+                    matroska.toString(),
+                ),
+                isCancelled,
+            )
+            matroska
+        }
+        val joinedMatroska = joined.resolveSibling("video.mkv")
+        concatCopy(streams, joinedMatroska, isCancelled)
+        runFfmpeg(
+            listOf(
+                ffmpeg.toString(),
+                "-y",
+                "-nostdin",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-i",
+                joinedMatroska.toString(),
+                "-c",
+                "copy",
+                joined.toString(),
+            ),
+            isCancelled,
+        )
+    }
+
+    private fun concatCopy(streams: List<Path>, joined: Path, isCancelled: () -> Boolean) {
         val list = joined.resolveSibling("videos.txt")
         writeConcatList(list, streams)
         runFfmpeg(
