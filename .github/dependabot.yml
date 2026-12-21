@@ -1,0 +1,20 @@
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      kotlin:
+        patterns:
+          - "org.jetbrains.kotlin*"
+      compose:
+        patterns:
+          - "org.jetbrains.compose*"
+      bytedeco:
+        patterns:
+          - "org.bytedeco*"
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
