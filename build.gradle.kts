@@ -1,9 +1,9 @@
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 
 plugins {
-    kotlin("jvm") version "2.4.20"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.20"
-    id("org.jetbrains.compose") version "1.12.0"
+    kotlin("jvm") version "2.5.0"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
+    id("org.jetbrains.compose") version "1.13.0"
 }
 
 group = "dev.grogdunn.kwalksnailosd"
@@ -22,7 +22,7 @@ val bytedecoPlatform = bytedecoPlatform()
 dependencies {
     testImplementation(kotlin("test"))
     implementation(compose.desktop.currentOs)
-    implementation("org.jetbrains.compose.components:components-resources:1.12.0")
+    implementation("org.jetbrains.compose.components:components-resources:1.13.0")
     implementation("org.bytedeco:javacv:1.5.14") {
         exclude(group = "org.bytedeco", module = "openblas")
         exclude(group = "org.bytedeco", module = "opencv")
@@ -39,8 +39,8 @@ dependencies {
     }
     implementation("org.bytedeco:ffmpeg:8.1.2-1.5.14:$bytedecoPlatform")
     implementation("org.bytedeco:javacpp:1.5.14:$bytedecoPlatform")
-    implementation("io.github.oshai:kotlin-logging-jvm:8.0.4")
-    implementation("ch.qos.logback:logback-classic:1.6.3")
+    implementation("io.github.oshai:kotlin-logging-jvm:8.0.7")
+    implementation("ch.qos.logback:logback-classic:1.6.10")
 }
 
 kotlin {
