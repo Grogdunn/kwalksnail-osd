@@ -74,6 +74,48 @@ class VideoBurnTest {
     }
 
     @Test
+    fun av1WithoutSoftwareEncoderExplainsLibsvtav1AndLibaom() {
+        org.junit.jupiter.api.Assumptions.assumeFalse(
+            System.getProperty("os.name").orEmpty().lowercase().contains("win"),
+            "the stub is a shell script",
+        )
+        val directory = createTempDirectory("fake-ffmpeg-av1")
+        val fake = directory.resolve("ffmpeg")
+        Files.writeString(
+            fake,
+            """
+            #!/bin/sh
+            case " ${'$'}* " in
+              *" -version "*) echo ffmpeg version test; exit 0 ;;
+              *" -encoders "*) printf '%s\n' ' V..... libopenh264' ' V..... av1_nvenc'; exit 0 ;;
+              *) exit 1 ;;
+            esac
+            """.trimIndent(),
+        )
+        fake.toFile().setExecutable(true)
+        val locator = FfmpegLocator(bundled = { fake }, onPath = { null })
+        val error = assertFailsWith<FfmpegNotFoundException> { locator.locateFor(VideoCodec.AV1) }
+        val message = error.message.orEmpty()
+        assertTrue(message.contains("libsvtav1"), message)
+        assertTrue(message.contains("libaom-av1"), message)
+    }
+
+    @Test
+    fun av1LocatorPrefersLibsvtav1OverLibaom() {
+        org.junit.jupiter.api.Assumptions.assumeFalse(
+            System.getProperty("os.name").orEmpty().lowercase().contains("win"),
+            "the stub is a shell script",
+        )
+        val directory = createTempDirectory("fake-ffmpeg-av1-prefer")
+        val bundled = fakeEncoders(directory.resolve("bundled"), "libaom-av1")
+        val onPath = fakeEncoders(directory.resolve("path"), "libsvtav1")
+        val locator = FfmpegLocator(bundled = { bundled }, onPath = { onPath })
+        assertEquals(onPath, locator.locateFor(VideoCodec.AV1))
+        val aomOnly = FfmpegLocator(bundled = { bundled }, onPath = { null })
+        assertEquals(bundled, aomOnly.locateFor(VideoCodec.AV1))
+    }
+
+    @Test
     fun packagedJavaCvFfmpegBurnsH264() {
         val bundled = FfmpegLocator.bundledExecutable()
         check(bundled != null) { "manca il binario ffmpeg delle librerie JavaCV (${FfmpegLocator.lastLoadError})" }
@@ -236,6 +278,45 @@ class VideoBurnTest {
             assertFalse(burned.hasAudio)
             val codec = burned.codec.lowercase()
             assertTrue(codec.contains("265") || codec.contains("hevc"), codec)
+            assertTrue(
+                abs(burned.duration.toMillis() - videoInfo.duration.toMillis()) < 250,
+                "durata attesa ${videoInfo.duration.toMillis()} ms, ottenuta ${burned.duration.toMillis()} ms",
+            )
+        }
+    }
+
+    @Test
+    fun av1BurnProducesAnAv1FileOfTheSameDuration() {
+        val av1 = try {
+            FfmpegLocator().locateFor(VideoCodec.AV1)
+        } catch (missing: FfmpegNotFoundException) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(false, missing.message)
+            throw missing
+        }
+        val ffmpeg = FfmpegLocator().locateFor(VideoCodec.H264)
+        val directory = createTempDirectory("burn-av1")
+        val input = directory.resolve("clip.mp4")
+        renderTestSrc(ffmpeg, input, width = 320, height = 180, fps = 10, seconds = 1, withAudio = false)
+        val videoInfo = VideoParser().use { it.getVideoInfo(input) }
+        val osd = OsdParser().parse(writeOsd(directory.resolve("clip.osd")))
+        val output = directory.resolve("clip_with_osd.mp4")
+
+        val result = VideoBurner(av1).burn(
+            input,
+            output,
+            videoInfo,
+            osd,
+            magentaFont(),
+            BurnSettings(VideoCodec.AV1, bitrateMbps = 4, encoder = BurnEncoderPreference.Software, offsetX = 0, offsetY = 0, adjustPlaybackSpeed = false),
+        )
+        assertTrue(result.encoderName == "libsvtav1" || result.encoderName == "libaom-av1", result.encoderName)
+
+        assertTrue(output.exists())
+        VideoParser().use { parser ->
+            val burned = parser.getVideoInfo(output)
+            assertFalse(burned.hasAudio)
+            val codec = burned.codec.lowercase()
+            assertTrue(codec.contains("av1"), codec)
             assertTrue(
                 abs(burned.duration.toMillis() - videoInfo.duration.toMillis()) < 250,
                 "durata attesa ${videoInfo.duration.toMillis()} ms, ottenuta ${burned.duration.toMillis()} ms",
@@ -520,3 +601,22 @@ private fun isMagenta(rgb: Int): Boolean {
 }
 
 private fun hex(rgb: Int): String = "0x${(rgb and 0xFFFFFF).toString(16).padStart(6, '0')}"
+
+private fun fakeEncoders(path: Path, vararg encoders: String): Path {
+    Files.createDirectories(path.parent)
+    val listing = encoders.joinToString("\n") { " V..... $it" }
+    Files.writeString(
+        path,
+        "#!/bin/sh\n" +
+            "case \" \$* \" in\n" +
+            "  *\" -version \"*) echo ffmpeg version test; exit 0 ;;\n" +
+            "  *\" -encoders \"*) cat <<'EOF'\n" +
+            listing + "\n" +
+            "EOF\n" +
+            "    exit 0 ;;\n" +
+            "  *) exit 1 ;;\n" +
+            "esac\n",
+    )
+    path.toFile().setExecutable(true)
+    return path
+}

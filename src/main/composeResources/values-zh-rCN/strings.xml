@@ -148,7 +148,7 @@
     <string name="burn_ffmpeg_short_frame">ffmpeg 在 %2$d 字节的帧中第 %1$d 字节处关闭了视频。</string>
     <string name="burn_same_file">目标文件与源视频相同。</string>
     <string name="burn_bad_resolution">视频分辨率无效。</string>
-    <string name="burn_odd_resolution">分辨率 %1$dx%2$d 不是偶数。yuv420p 格式的 H.264 和 H.265 需要宽度和高度均为偶数。</string>
+    <string name="burn_odd_resolution">分辨率 %1$dx%2$d 不是偶数。yuv420p 格式的 H.264、H.265 和 AV1 需要宽度和高度均为偶数。</string>
     <string name="burn_bad_frame_rate">视频帧率无效。</string>
     <string name="burn_bad_bitrate">码率必须为正数。</string>
     <string name="burn_encoder_stopped">ffmpeg 停止了编码器 %1$s。%2$s</string>
@@ -188,6 +188,7 @@
     <string name="ffmpeg_not_found_with_detail">找不到 ffmpeg。导出时会先查找 JavaCV 原生库中自带的程序（与安装包中的相同），然后查找 PATH 中的 ffmpeg 命令。请安装 ffmpeg，或使用包含这些库的安装包启动程序。详情：%1$s</string>
     <string name="ffmpeg_no_h264">没有 H.264 软件编码器。JavaCV 库中的 ffmpeg 包含 libopenh264；否则需要 PATH 中带有 libx264 的 ffmpeg。</string>
     <string name="ffmpeg_no_h265">没有 H.265 软件编码器。JavaCV 库中的 ffmpeg（即安装包中的版本）不包含 libx265（它是 LGPL 版本，H.264 使用 libopenh264）。请安装带有 libx265 的 ffmpeg，或导出为 H.264。</string>
+    <string name="ffmpeg_no_av1">没有 AV1 软件编码器。请安装带有 libsvtav1 或 libaom-av1 的 ffmpeg，或导出为 H.264。</string>
     <string name="osd_export_missing_encoder">ffmpeg 没有编码器 %1$s，此模式的纯 OSD 导出需要它。</string>
     <string name="osd_export_png_no_space">磁盘空间不足以保存 PNG 序列：需要 %1$s，可用 %2$s。</string>
     <string name="osd_export_progress">OSD 导出帧 %1$d / %2$d · %3$s</string>
@@ -253,7 +254,7 @@
     <string name="export_show_advanced">显示高级选项</string>
     <string name="export_hide_advanced">隐藏高级选项</string>
     <string name="export_simple_summary">%1$s · 编码器 %2$s · %3$s</string>
-    <string name="export_codec_hint">H.264 兼容所有设备。H.265 在相同画质下文件更小，但需要较新的播放器或编辑软件。</string>
+    <string name="export_codec_hint">H.264 兼容所有设备。H.265 和 AV1 在相同画质下文件更小，但需要较新的播放器或编辑软件。</string>
     <string name="export_bitrate_auto">自动（与源视频相同）</string>
     <string name="export_bitrate_auto_value">码率：自动，%1$d Mbps</string>
     <string name="export_bitrate_auto_pending">码率：自动（从源视频读取）</string>

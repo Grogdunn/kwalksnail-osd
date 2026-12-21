@@ -155,7 +155,7 @@
     <string name="burn_ffmpeg_short_frame">ffmpeg a fermé la vidéo à %1$d octets d'une image de %2$d.</string>
     <string name="burn_same_file">Le fichier de destination est le même que la vidéo source.</string>
     <string name="burn_bad_resolution">La résolution vidéo n'est pas valide.</string>
-    <string name="burn_odd_resolution">La résolution %1$dx%2$d n'est pas paire. H.264 et H.265 en yuv420p exigent une largeur et une hauteur paires.</string>
+    <string name="burn_odd_resolution">La résolution %1$dx%2$d n'est pas paire. H.264, H.265 et AV1 en yuv420p exigent une largeur et une hauteur paires.</string>
     <string name="burn_bad_frame_rate">La fréquence d'images de la vidéo n'est pas valide.</string>
     <string name="burn_bad_bitrate">Le bitrate doit être positif.</string>
     <string name="burn_encoder_stopped">ffmpeg a interrompu l'encodeur %1$s. %2$s</string>
@@ -197,6 +197,7 @@
     <string name="ffmpeg_not_found_with_detail">ffmpeg n'est pas disponible. L'export cherche d'abord le binaire inclus dans les bibliothèques natives JavaCV (le même que dans les paquets de l'app), puis la commande ffmpeg dans le PATH. Installe ffmpeg, ou lance l'app depuis le paquet qui contient ces bibliothèques. Détail : %1$s</string>
     <string name="ffmpeg_no_h264">Aucun encodeur H.264 logiciel. Le ffmpeg des bibliothèques JavaCV inclut libopenh264 ; sinon il faut un ffmpeg avec libx264 dans le PATH.</string>
     <string name="ffmpeg_no_h265">Aucun encodeur H.265 logiciel. Le ffmpeg des bibliothèques JavaCV, celui des paquets, n'inclut pas libx265 (c'est une build LGPL et il utilise libopenh264 pour H.264). Installe ffmpeg avec libx265, ou exporte en H.264.</string>
+    <string name="ffmpeg_no_av1">Aucun encodeur AV1 logiciel. Installe un ffmpeg avec libsvtav1 ou libaom-av1, ou exporte en H.264.</string>
     <string name="osd_export_missing_encoder">ffmpeg n'a pas l'encodeur %1$s. L'export OSD seul en a besoin pour ce mode.</string>
     <string name="osd_export_png_no_space">Espace disque insuffisant pour la séquence PNG : %1$s requis, %2$s disponibles.</string>
     <string name="osd_export_progress">Export OSD image %1$d / %2$d · %3$s</string>
@@ -271,7 +272,7 @@
     <string name="export_show_advanced">Afficher les options avancées</string>
     <string name="export_hide_advanced">Masquer les options avancées</string>
     <string name="export_simple_summary">%1$s · encodeur %2$s · %3$s</string>
-    <string name="export_codec_hint">Le H.264 se lit partout. Le H.265 donne des fichiers plus petits à qualité égale mais demande un lecteur ou un éditeur récent.</string>
+    <string name="export_codec_hint">Le H.264 se lit partout. Le H.265 et l'AV1 donnent des fichiers plus petits à qualité égale mais demandent un lecteur ou un éditeur récent.</string>
     <string name="export_bitrate_auto">Auto (comme la source)</string>
     <string name="export_bitrate_auto_value">Débit : auto, %1$d Mbps</string>
     <string name="export_bitrate_auto_pending">Débit : auto (lu dans la vidéo source)</string>

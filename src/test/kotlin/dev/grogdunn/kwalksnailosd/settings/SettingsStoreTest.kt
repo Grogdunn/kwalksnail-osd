@@ -30,7 +30,7 @@ class SettingsStoreTest {
         val store = SettingsStore(directory.resolve("nested"))
         val settings = AppSettings(
             language = "zh-CN",
-            codec = VideoCodec.H265,
+            codec = VideoCodec.AV1,
             encoder = BurnEncoderPreference.Hardware(HardwareKind.Nvenc),
             bitrateMbps = 55,
             bitrateAuto = false,
@@ -95,6 +95,10 @@ class SettingsStoreTest {
         assertEquals(settings, store.load())
         store.save(AppSettings())
         assertEquals(AppSettings(), store.load())
+        store.save(AppSettings(codec = VideoCodec.AV1, encoder = BurnEncoderPreference.Hardware(HardwareKind.Qsv)))
+        val av1 = store.load()
+        assertEquals(VideoCodec.AV1, av1.codec)
+        assertEquals(BurnEncoderPreference.Hardware(HardwareKind.Qsv), av1.encoder)
     }
 
     @Test
@@ -114,7 +118,7 @@ class SettingsStoreTest {
         val store = SettingsStore(directory)
         store.file.writeText(
             """
-            codec=AV1
+            codec=VP9
             encoder=hardware:Voodoo
             bitrateMbps=lots
             bitrateAuto=maybe

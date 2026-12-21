@@ -155,7 +155,7 @@
     <string name="burn_ffmpeg_short_frame">ffmpeg ha cerrado el vídeo a los %1$d bytes de un fotograma de %2$d.</string>
     <string name="burn_same_file">El archivo de destino es el mismo que el vídeo de origen.</string>
     <string name="burn_bad_resolution">La resolución del vídeo no es válida.</string>
-    <string name="burn_odd_resolution">La resolución %1$dx%2$d no es par. H.264 y H.265 en yuv420p necesitan anchura y altura pares.</string>
+    <string name="burn_odd_resolution">La resolución %1$dx%2$d no es par. H.264, H.265 y AV1 en yuv420p necesitan anchura y altura pares.</string>
     <string name="burn_bad_frame_rate">La tasa de fotogramas del vídeo no es válida.</string>
     <string name="burn_bad_bitrate">El bitrate debe ser positivo.</string>
     <string name="burn_encoder_stopped">ffmpeg ha detenido el codificador %1$s. %2$s</string>
@@ -197,6 +197,7 @@
     <string name="ffmpeg_not_found_with_detail">ffmpeg no está disponible. La exportación busca primero el binario incluido en las bibliotecas nativas de JavaCV (el mismo de los paquetes de la app) y después el comando ffmpeg en PATH. Instala ffmpeg o inicia la app desde el paquete que incluye esas bibliotecas. Detalle: %1$s</string>
     <string name="ffmpeg_no_h264">No hay un codificador H.264 por software. El ffmpeg de las bibliotecas JavaCV incluye libopenh264; si no, hace falta un ffmpeg con libx264 en PATH.</string>
     <string name="ffmpeg_no_h265">No hay un codificador H.265 por software. El ffmpeg de las bibliotecas JavaCV, el de los paquetes, no incluye libx265 (es una build LGPL y para H.264 usa libopenh264). Instala ffmpeg con libx265 o exporta en H.264.</string>
+    <string name="ffmpeg_no_av1">No hay un codificador AV1 por software. Instala un ffmpeg con libsvtav1 o libaom-av1, o exporta en H.264.</string>
     <string name="osd_export_missing_encoder">ffmpeg no tiene el codificador %1$s. La exportación solo OSD lo necesita para este modo.</string>
     <string name="osd_export_png_no_space">No hay espacio en disco para la secuencia PNG: se necesitan %1$s, disponibles %2$s.</string>
     <string name="osd_export_progress">Exportación OSD fotograma %1$d / %2$d · %3$s</string>
@@ -271,7 +272,7 @@
     <string name="export_show_advanced">Mostrar opciones avanzadas</string>
     <string name="export_hide_advanced">Ocultar opciones avanzadas</string>
     <string name="export_simple_summary">%1$s · codificador %2$s · %3$s</string>
-    <string name="export_codec_hint">H.264 se reproduce en todas partes. H.265 genera archivos más pequeños con la misma calidad, pero necesita un reproductor o editor reciente.</string>
+    <string name="export_codec_hint">H.264 se reproduce en todas partes. H.265 y AV1 generan archivos más pequeños con la misma calidad, pero necesitan un reproductor o editor reciente.</string>
     <string name="export_bitrate_auto">Auto (igual que el origen)</string>
     <string name="export_bitrate_auto_value">Bitrate: auto, %1$d Mbps</string>
     <string name="export_bitrate_auto_pending">Bitrate: auto (se lee del vídeo de origen)</string>

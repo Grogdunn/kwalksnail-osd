@@ -89,6 +89,34 @@ class MultiClipBurnTest {
     }
 
     @Test
+    fun twoAv1ClipsJoinIntoOneAv1File() {
+        val ffmpeg = try {
+            FfmpegLocator().locateFor(VideoCodec.AV1)
+        } catch (missing: dev.grogdunn.kwalksnailosd.video.FfmpegNotFoundException) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(false, missing.message)
+            throw missing
+        }
+        val directory = createTempDirectory("multiclip-av1")
+        val first = preparedClip(ffmpeg, directory, "one", withAudio = false, gridX = 1)
+        val second = preparedClip(ffmpeg, directory, "two", withAudio = false, gridX = 3)
+        val output = directory.resolve("joined.mp4")
+
+        val result = MultiClipBurner(ffmpeg).burn(
+            clips = listOf(first, second),
+            font = magentaFont(),
+            settings = softwareSettings().copy(codec = VideoCodec.AV1),
+            output = output,
+        )
+
+        assertTrue(output.exists())
+        assertTrue(result.framesWritten >= 2, "frames ${result.framesWritten}")
+        VideoParser().use { parser ->
+            val joined = parser.getVideoInfo(output)
+            assertTrue(joined.codec.lowercase().contains("av1"), joined.codec)
+        }
+    }
+
+    @Test
     fun cancelDuringTheFirstClipDeletesTheOutput() {
         val ffmpeg = FfmpegLocator().locateFor(VideoCodec.H264)
         val directory = createTempDirectory("multiclip-cancel")

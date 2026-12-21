@@ -25,16 +25,21 @@ import kotlin.concurrent.thread
  *
  * Il binario JavaCV `org.bytedeco:ffmpeg:8.1.2-1.5.14` (build LGPL, senza il classifier `gpl`)
  * è stato controllato sui jar pubblicati:
- * - linux-x86_64, eseguito: `h264_nvenc`/`hevc_nvenc`, `h264_vaapi`/`hevc_vaapi` (libva nel jar),
- *   `h264_qsv`/`hevc_qsv` (libmfx, a runtime cerca `libmfxhw64.so.1`). Niente AMF né VideoToolbox.
- *   Niente `libx264`/`libx265`; H.264 software è `libopenh264`.
+ * - linux-x86_64, eseguito: `h264_nvenc`/`hevc_nvenc`/`av1_nvenc`, `h264_vaapi`/`hevc_vaapi`/`av1_vaapi`
+ *   (libva nel jar), `h264_qsv`/`hevc_qsv` (libmfx, a runtime cerca `libmfxhw64.so.1`; niente `av1_qsv`).
+ *   Niente AMF né VideoToolbox. Niente `libx264`/`libx265`; H.264 software è `libopenh264`.
+ *   AV1 software: `libsvtav1` e `libaom-av1`.
  * - windows-x86_64, stringhe in `avcodec-62.dll`: NVENC e QSV. Niente AMF, VAAPI, VideoToolbox.
  * - macosx-arm64, stringhe in `libavcodec.62.dylib`: `h264_videotoolbox`/`hevc_videotoolbox`.
  *   Niente NVENC, QSV, VAAPI, AMF.
  *
- * AMF (`h264_amf`/`hevc_amf`) non è nella build JavaCV né nell'ffmpeg di Ubuntu. Resta nel
+ * AV1 hardware: `av1_nvenc` (GPU Ada/RTX 40 e successive), `av1_vaapi`, `av1_qsv`, `av1_amf`.
+ * VideoToolbox non ha un encoder AV1 hardware: non viene proposto né provato.
+ * Software AV1: `libsvtav1`, altrimenti `libaom-av1`.
+ *
+ * AMF (`h264_amf`/`hevc_amf`/`av1_amf`) non è nella build JavaCV né nell'ffmpeg di Ubuntu. Resta nel
  * selettore solo se l'ffmpeg scelto per il codec lo elenca e una prova di codifica riesce:
- * succede con un ffmpeg di terze parti nel PATH che ha anche `libx264`/`libx265`, perché
+ * succede con un ffmpeg di terze parti nel PATH che ha anche l'encoder software del codec, perché
  * quello viene preferito al binario JavaCV. Su Linux AMD il percorso reale è VAAPI.
  * V4L2 mem2mem e Vulkan sono compilati nel binario Linux e non sono offerti: non sono
  * encoder desktop generali e non erano richiesti.
@@ -69,12 +74,32 @@ enum class HardwareKind {
 
     fun label(): String = uiText(labelResource())
 
-    fun ffmpegName(codec: VideoCodec): String = when (this) {
-        Nvenc -> if (codec == VideoCodec.H264) "h264_nvenc" else "hevc_nvenc"
-        Amf -> if (codec == VideoCodec.H264) "h264_amf" else "hevc_amf"
-        Vaapi -> if (codec == VideoCodec.H264) "h264_vaapi" else "hevc_vaapi"
-        Qsv -> if (codec == VideoCodec.H264) "h264_qsv" else "hevc_qsv"
-        VideoToolbox -> if (codec == VideoCodec.H264) "h264_videotoolbox" else "hevc_videotoolbox"
+    fun ffmpegName(codec: VideoCodec): String? = when (this) {
+        Nvenc -> when (codec) {
+            VideoCodec.H264 -> "h264_nvenc"
+            VideoCodec.H265 -> "hevc_nvenc"
+            VideoCodec.AV1 -> "av1_nvenc"
+        }
+        Amf -> when (codec) {
+            VideoCodec.H264 -> "h264_amf"
+            VideoCodec.H265 -> "hevc_amf"
+            VideoCodec.AV1 -> "av1_amf"
+        }
+        Vaapi -> when (codec) {
+            VideoCodec.H264 -> "h264_vaapi"
+            VideoCodec.H265 -> "hevc_vaapi"
+            VideoCodec.AV1 -> "av1_vaapi"
+        }
+        Qsv -> when (codec) {
+            VideoCodec.H264 -> "h264_qsv"
+            VideoCodec.H265 -> "hevc_qsv"
+            VideoCodec.AV1 -> "av1_qsv"
+        }
+        VideoToolbox -> when (codec) {
+            VideoCodec.H264 -> "h264_videotoolbox"
+            VideoCodec.H265 -> "hevc_videotoolbox"
+            VideoCodec.AV1 -> null
+        }
     }
 }
 
@@ -224,7 +249,7 @@ fun hardwareCandidates(
     compiled: Set<String>,
     renderNodes: List<String>,
 ): List<EncoderRecipe> {
-    val name = kind.ffmpegName(codec)
+    val name = kind.ffmpegName(codec) ?: return emptyList()
     if (name !in compiled) return emptyList()
     return when (kind) {
         HardwareKind.Nvenc -> listOf(nvencRecipe(codec, name))
@@ -247,7 +272,14 @@ fun softwareRecipe(name: String): EncoderRecipe = EncoderRecipe(
     kind = null,
     pixelFormat = "yuv420p",
     rateControl = RateControl.AverageBitrate,
+    extraArgs = softwareEncoderArgs(name),
 )
+
+internal fun softwareEncoderArgs(name: String): List<String> = when (name) {
+    "libsvtav1" -> listOf("-preset", "8")
+    "libaom-av1" -> listOf("-cpu-used", "6", "-row-mt", "1")
+    else -> emptyList()
+}
 
 class HardwareEncoderCatalog(
     private val ffmpeg: Path,

@@ -63,6 +63,44 @@ class OsdExporterTest {
     }
 
     @Test
+    fun chromaKeyAv1WritesAnAv1File() {
+        val ffmpeg = try {
+            FfmpegLocator().locateFor(VideoCodec.AV1)
+        } catch (missing: FfmpegNotFoundException) {
+            assumeTrue(false, missing.message)
+            throw missing
+        }
+        val directory = createTempDirectory("osd-chroma-av1")
+        val output = directory.resolve("osd.mp4")
+
+        val result = OsdExporter(ffmpeg).export(
+            videoInfo(),
+            sampleOsd(),
+            magentaFont(),
+            OsdExportSettings(
+                mode = OsdExportMode.ChromaKey,
+                chromaColor = Color.GREEN,
+                codec = VideoCodec.AV1,
+                bitrateMbps = 4,
+                encoder = BurnEncoderPreference.Software,
+            ),
+            output,
+        )
+
+        assertTrue(output.exists())
+        assertEquals(10, result.framesWritten)
+        assertTrue(result.encoderName == "libsvtav1" || result.encoderName == "libaom-av1", result.encoderName)
+        val probe = ProcessBuilder(
+            ffmpeg.toString(), "-nostdin", "-hide_banner", "-loglevel", "error",
+            "-i", output.toString(), "-f", "null", "-",
+        ).forBundledFfmpeg(ffmpeg).redirectErrorStream(true).start()
+        val log = probe.inputStream.bufferedReader().use { it.readText() }
+        assertEquals(0, probe.waitFor(), log)
+        val info = VideoParser().use { it.getVideoInfo(output) }
+        assertTrue(info.codec.lowercase().contains("av1"), info.codec)
+    }
+
+    @Test
     fun pngSequenceIsArgbWithATransparentBackground() {
         val ffmpeg = FfmpegLocator().locateFor(VideoCodec.H264)
         val directory = createTempDirectory("osd-png")
