@@ -369,10 +369,24 @@ fun App(stateHolder: AppStateHolder = remember { AppStateHolder() }, windowHeigh
     }
 
     // Mouse-driven desktop UI: 48 dp touch targets would only add empty space around every control.
+    var availableUpdate by remember { mutableStateOf<AvailableUpdate?>(null) }
+    var updateBannerDismissed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        availableUpdate = withContext(Dispatchers.IO) { UpdateChecker.checkForUpdate() }
+    }
+
     MaterialTheme {
         CompositionLocalProvider(LocalMinimumInteractiveComponentEnforcement provides false) {
         FileDropArea(stateHolder) {
             Column(modifier = Modifier.fillMaxSize().background(PAGE_BACKGROUND)) {
+                val update = availableUpdate
+                if (update != null && !updateBannerDismissed) {
+                    UpdateBanner(
+                        update = update,
+                        onOpenRelease = { openReleasePage(update.releaseUrl) },
+                        onDismiss = { updateBannerDismissed = true },
+                    )
+                }
                 BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                     val viewportHeight = maxHeight
                     val density = LocalDensity.current
