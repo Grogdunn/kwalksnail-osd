@@ -60,7 +60,7 @@ jobs:
               exit 1
             fi
           else
-            version="1.4.0"
+            version="1.4.1"
           fi
           echo "value=$version" >> "$GITHUB_OUTPUT"
 

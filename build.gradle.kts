@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "dev.grogdunn.kwalksnailosd"
-version = "1.4.0"
+version = "1.4.1"
 
 val appPackageVersion = (findProperty("appVersion") as String?) ?: version.toString()
 
