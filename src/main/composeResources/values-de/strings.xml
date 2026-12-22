@@ -307,4 +307,7 @@
     <string name="advanced_hint">Auflösung, Codec, Bitrate, Encoder, reiner OSD-Export, OSD-Position und -Timing, SRT-Overlay, Zusammenfügen von Clips und technische Details.</string>
     <string name="advanced_osd_title">OSD-Position und -Timing</string>
     <string name="advanced_clips_title">Mehrere Clips</string>
+    <string name="update_available">Version %1$s ist verfügbar.</string>
+    <string name="update_open_release">Release ansehen</string>
+    <string name="update_dismiss">Schließen</string>
 </resources>

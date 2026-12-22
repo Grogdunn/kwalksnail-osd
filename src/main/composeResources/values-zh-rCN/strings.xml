@@ -297,4 +297,7 @@
     <string name="advanced_hint">分辨率、编码格式、码率、编码器、仅导出 OSD、OSD 位置与时间、SRT 叠加、片段合并方式及技术详情。</string>
     <string name="advanced_osd_title">OSD 位置与时间</string>
     <string name="advanced_clips_title">多个片段</string>
+    <string name="update_available">有新版本 %1$s 可用。</string>
+    <string name="update_open_release">查看发布页</string>
+    <string name="update_dismiss">关闭</string>
 </resources>

@@ -9,7 +9,29 @@ plugins {
 group = "dev.grogdunn.kwalksnailosd"
 version = "1.4.0"
 
-val appPackageVersion = (findProperty("appVersion") as String?) ?: "1.4.0"
+val appPackageVersion = (findProperty("appVersion") as String?) ?: version.toString()
+
+val generatedAppVersionDir = layout.buildDirectory.dir("generated/appVersion/kotlin")
+val generateAppVersion = tasks.register("generateAppVersion") {
+    val versionValue = appPackageVersion
+    val outputDir = generatedAppVersionDir
+    inputs.property("appPackageVersion", versionValue)
+    outputs.dir(outputDir)
+    doLast {
+        val packageDir = outputDir.get().asFile.resolve("dev/grogdunn/kwalksnailosd")
+        packageDir.mkdirs()
+        val escaped = versionValue.replace("\\", "\\\\").replace("\"", "\\\"")
+        packageDir.resolve("AppVersion.kt").writeText(
+            """
+            |package dev.grogdunn.kwalksnailosd
+            |
+            |/** Application version from Gradle (`appPackageVersion` / `version`). */
+            |internal const val APP_VERSION: String = "$escaped"
+            |
+            """.trimMargin(),
+        )
+    }
+}
 
 repositories {
     mavenCentral()
@@ -45,6 +67,9 @@ dependencies {
 
 kotlin {
     jvmToolchain(25)
+    sourceSets.named("main") {
+        kotlin.srcDir(generateAppVersion)
+    }
 }
 
 compose.resources {
@@ -91,6 +116,8 @@ compose.desktop {
                 "java.datatransfer",
                 "java.prefs",
                 "java.net.http",
+                // TLS to GitHub uses ECDHE; without SunEC the packaged runtime fails the handshake.
+                "jdk.crypto.ec",
                 "jdk.unsupported",
                 "jdk.localedata",
             )

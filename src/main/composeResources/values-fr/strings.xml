@@ -307,4 +307,7 @@
     <string name="advanced_hint">Résolution, codec, débit, encodeur, export OSD seul, position et synchronisation de l'OSD, incrustation SRT, assemblage des clips et détails techniques.</string>
     <string name="advanced_osd_title">Position et synchronisation de l'OSD</string>
     <string name="advanced_clips_title">Plusieurs clips</string>
+    <string name="update_available">La version %1$s est disponible.</string>
+    <string name="update_open_release">Voir la version</string>
+    <string name="update_dismiss">Fermer</string>
 </resources>
