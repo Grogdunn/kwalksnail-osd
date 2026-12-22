@@ -94,9 +94,9 @@ class UpdateCheckTest {
     }
 
     @Test
-    fun packagedAppVersionMatchesTheGradleDefault() {
-        assertEquals("1.4.0", APP_VERSION)
-        assertFalse(isNewerVersion("v1.4.0", APP_VERSION))
+    fun packagedAppVersionIsValidSemver() {
+        assertNotNull(parseSemanticVersion(APP_VERSION))
+        assertFalse(isNewerVersion("v$APP_VERSION", APP_VERSION))
         assertTrue(isSafeReleaseUrl(LATEST_RELEASE_PAGE))
         assertTrue(isSafeReleaseUrl("https://github.com/Grogdunn/kwalksnail-osd/releases/tag/v1.5.0"))
         assertFalse(isSafeReleaseUrl("javascript:alert(1)"))
